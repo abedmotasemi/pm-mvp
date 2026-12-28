@@ -1,37 +1,186 @@
-# High level steps for project
+# Project Plan
 
-Part 1: Plan
+This plan reflects approved decisions:
+- AI provider: OpenAI (not OpenRouter)
+- Temporary hello-world page in Part 2 before wiring the real frontend
+- Auth: cookie-based server session
+- Database: one board JSON blob per user
+- Testing: backend pytest unit tests plus integration/API tests
+- Scripts: direct Docker CLI usage per OS scripts
+- Add frontend AGENTS.md in Part 1
+- Structured output includes explicit operations (create, move, edit, delete), with support for multiple updates per response
 
-Enrich this document to plan out each of these parts in detail, with substeps listed out as a checklist to be checked off by the agent, and with tests and success critieria for each. Also create an AGENTS.md file inside the frontend directory that describes the existing code there. Ensure the user checks and approves the plan.
+## Part 1: Plan and project documentation
 
-Part 2: Scaffolding
+### Checklist
+- [ ] Enrich this file with detailed execution steps, tests, and success criteria
+- [ ] Create frontend/AGENTS.md to document existing frontend code and conventions
+- [ ] Confirm and lock decision log in this plan
+- [ ] Obtain user approval before moving into scaffolding work
 
-Set up the Docker infrastructure, the backend in backend/ with FastAPI, and write the start and stop scripts in the scripts/ directory. This should serve example static HTML to confirm that a 'hello world' example works running locally and also make an API call.
+### Tests
+- [ ] Documentation review pass (no conflicting technical decisions across AGENTS.md and docs)
 
-Part 3: Add in Frontend
+### Success criteria
+- [ ] A new contributor can execute Parts 2-10 from this plan without hidden assumptions
 
-Now update so that the frontend is statically built and served, so that the app has the demo Kanban board displayed at /. Comprehensive unit and integration tests.
+## Part 2: Scaffolding (Docker + FastAPI + scripts)
 
-Part 4: Add in a fake user sign in experience
+### Checklist
+- [ ] Add backend FastAPI app skeleton in backend/
+- [ ] Add Dockerfile and dockerignore for single-container local execution
+- [ ] Add uv-based Python dependency management in container
+- [ ] Add scripts for Mac, Linux, and Windows in scripts/
+- [ ] Implement simple hello-world HTML at /
+- [ ] Implement health/api endpoint (for example /api/health)
+- [ ] Verify container starts and API endpoint responds locally
 
-Now update so that on first hitting /, you need to log in with dummy credentials ("user", "password") in order to see the Kanban, and you can log out. Comprehensive tests.
+### Tests
+- [ ] Build image test: docker build succeeds
+- [ ] Runtime test: container starts and serves /
+- [ ] API smoke test: /api/health returns 200 with expected JSON
 
-Part 5: Database modeling
+### Success criteria
+- [ ] Running OS scripts starts and stops container reliably
+- [ ] Browser shows hello-world page and API call works end-to-end
 
-Now propose a database schema for the Kanban, saving it as JSON. Document the database approach in docs/ and get user sign off.
+## Part 3: Serve existing frontend build
 
-Part 6: Backend
+### Checklist
+- [ ] Add frontend build stage
+- [ ] Serve built frontend static output from FastAPI at /
+- [ ] Remove temporary hello-world page
+- [ ] Ensure frontend assets are correctly routed
 
-Now add API routes to allow the backend to read and change the Kanban for a given user; test this thoroughly with backend unit tests. The database should be created if it doesn't exist.
+### Tests
+- [ ] Frontend unit tests pass
+- [ ] Frontend integration/e2e tests pass in containerized flow
+- [ ] Route smoke tests for / and static asset paths
 
-Part 7: Frontend + Backend
+### Success criteria
+- [ ] Existing demo Kanban renders at / in Dockerized app
 
-Now have the frontend actually use the backend API, so that the app is a proper persistent Kanban board. Test very throughly.
+## Part 4: MVP sign-in and logout
 
-Part 8: AI connectivity
+### Checklist
+- [ ] Add backend login endpoint validating fixed credentials (user/password)
+- [ ] Add secure cookie-based session handling on server
+- [ ] Add logout endpoint clearing session cookie
+- [ ] Gate board access at / until signed in
+- [ ] Add frontend login UI and error handling
 
-Now allow the backend to make an AI call via OpenRouter. Test connectivity with a simple "2+2" test and ensure the AI call is working.
+### Tests
+- [ ] Unit tests for auth validation and session creation/invalidations
+- [ ] Integration tests for login success/failure/logout flow
+- [ ] E2E tests for redirect/gating behavior
 
-Part 9: Now extend the backend call so that it always calls the AI with the JSON of the Kanban board, plus the user's question (and conversation history). The AI should respond with Structured Outputs that includes the response to the user and optionaly an update to the Kanban. Test thoroughly.
+### Success criteria
+- [ ] Unauthenticated user cannot access board content
+- [ ] Authenticated user can access board and log out cleanly
 
-Part 10: Now add a beautiful sidebar widget to the UI supporting full AI chat, and allowing the LLM (as it determines) to update the Kanban based on its Structured Outputs. If the AI updates the Kanban, then the UI should refresh automatically.
+## Part 5: Database model (one board JSON per user)
+
+### Checklist
+- [ ] Design SQLite schema for users and board storage
+- [ ] Store board as one JSON blob per user
+- [ ] Add migration/init logic to create DB if missing
+- [ ] Document schema and persistence approach in docs/
+- [ ] Obtain user sign-off before backend API implementation
+
+### Tests
+- [ ] DB initialization test for first run
+- [ ] Serialization/deserialization tests for board JSON
+- [ ] Basic CRUD tests on per-user board row
+
+### Success criteria
+- [ ] Persisted board survives restart and loads by user identity
+
+## Part 6: Backend board APIs
+
+### Checklist
+- [ ] Implement read board endpoint for signed-in user
+- [ ] Implement update board endpoint for signed-in user
+- [ ] Validate payload shape and reject malformed board updates
+- [ ] Ensure DB file auto-creates if not present
+
+### Tests
+- [ ] Pytest unit tests for service/repository logic
+- [ ] Integration/API tests using FastAPI test client and SQLite
+- [ ] Auth-required tests for all board endpoints
+
+### Success criteria
+- [ ] Signed-in users can read/update their persisted board safely
+
+## Part 7: Frontend to backend integration
+
+### Checklist
+- [ ] Replace in-memory board state with backend-backed fetch/update flow
+- [ ] Add loading and error states for board sync
+- [ ] Keep drag/edit UX responsive while persisting updates
+- [ ] Confirm refresh loads latest persisted board
+
+### Tests
+- [ ] Frontend unit tests for API client/state behavior
+- [ ] Integration tests with mocked API failures
+- [ ] E2E tests for persistence across reloads
+
+### Success criteria
+- [ ] Board changes remain after refresh and container restart
+
+## Part 8: AI connectivity with OpenAI
+
+### Checklist
+- [ ] Add backend OpenAI client wrapper using OPENAI_API_KEY
+- [ ] Configure model as openai/gpt-oss-120b
+- [ ] Add simple connectivity endpoint or internal test path
+- [ ] Add retry/timeout handling suitable for MVP
+
+### Tests
+- [ ] Connectivity test prompt "2+2" returns expected model response path
+- [ ] Error path tests for missing/invalid API key
+
+### Success criteria
+- [ ] Backend can perform successful OpenAI call in local Docker environment
+
+## Part 9: Structured board-update AI contract
+
+### Checklist
+- [ ] Define strict response schema with:
+- [ ] assistant_message: string
+- [ ] operations: array of create/move/edit/delete operations
+- [ ] support for multiple operations in one response
+- [ ] Send board JSON + user message + conversation history to model
+- [ ] Validate schema on response before applying changes
+- [ ] Apply operations atomically and persist updated board
+
+### Tests
+- [ ] Schema validation tests for valid and invalid model outputs
+- [ ] Operation-application tests for create/move/edit/delete
+- [ ] Multi-operation transaction tests (all-or-nothing behavior)
+
+### Success criteria
+- [ ] AI responses can safely update one or more cards with predictable behavior
+
+## Part 10: Sidebar AI chat UX
+
+### Checklist
+- [ ] Add sidebar chat panel to frontend
+- [ ] Render chat history and submit user prompts
+- [ ] Display assistant response text
+- [ ] Apply any returned operations and refresh board UI automatically
+- [ ] Show clear UI feedback for pending/error states
+
+### Tests
+- [ ] Component tests for chat input/output behavior
+- [ ] Integration tests for board refresh after AI operations
+- [ ] E2E test covering full chat to board-update flow
+
+### Success criteria
+- [ ] User can chat with AI and see board updates reflected immediately
+
+## Global done definition
+
+- [ ] All tests (unit, integration, e2e) pass locally
+- [ ] Docker start/stop scripts work on Mac/Linux/Windows
+- [ ] README/docs updated minimally and accurately
+- [ ] No unresolved conflicts between AGENTS.md files and docs

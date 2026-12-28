@@ -3,8 +3,13 @@ $ErrorActionPreference = 'Stop'
 $imageName = 'pm-mvp-app'
 $containerName = 'pm-mvp-container'
 $rootDir = Split-Path -Parent $PSScriptRoot
+$dataDir = Join-Path $rootDir 'data'
 
 Set-Location $rootDir
+
+if (-not (Test-Path $dataDir)) {
+    New-Item -ItemType Directory -Path $dataDir | Out-Null
+}
 
 $existing = docker ps -a --format '{{.Names}}' | Where-Object { $_ -eq $containerName }
 if ($existing) {
@@ -14,9 +19,9 @@ if ($existing) {
 docker build -t $imageName .
 
 if (Test-Path '.env') {
-    docker run -d --name $containerName -p 8000:8000 --env-file .env $imageName | Out-Null
+    docker run -d --name $containerName -p 8000:8000 -v "${dataDir}:/app/data" --env-file .env $imageName | Out-Null
 } else {
-    docker run -d --name $containerName -p 8000:8000 $imageName | Out-Null
+    docker run -d --name $containerName -p 8000:8000 -v "${dataDir}:/app/data" $imageName | Out-Null
 }
 
 $ready = $false

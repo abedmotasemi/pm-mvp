@@ -20,3 +20,4 @@ This folder contains OS-specific scripts to start and stop the Dockerized app di
 3. Scripts should work from any launch location by resolving project root from script path.
 4. Scripts should use .env when present.
 5. Keep scripts minimal and deterministic.
+6. Start scripts mount local data/ into /app/data so SQLite persists across restarts.

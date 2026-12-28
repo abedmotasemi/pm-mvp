@@ -27,9 +27,11 @@ It currently runs fully client-side with in-memory board data and no backend int
 - Session gate is checked at /api/session before board is shown
 - Users must sign in with user/password to see the board
 - Users can log out via /api/logout
+- Board is loaded from backend via /api/board after sign-in
+- Board updates are persisted with PUT /api/board on user changes
 - Fixed five columns, each renameable
 - Cards can be created, deleted, and moved across columns
-- Data resets on refresh because state is local and in memory
+- Board state persists across refresh and container restart
 
 ## Visual direction
 

@@ -80,11 +80,13 @@ This plan reflects approved decisions:
 
 ## Part 5: Database model (one board JSON per user)
 
+Reference: docs/DATABASE_MODEL.md
+
 ### Checklist
-- [ ] Design SQLite schema for users and board storage
-- [ ] Store board as one JSON blob per user
+- [x] Design SQLite schema for users and board storage
+- [x] Store board as one JSON blob per user
 - [ ] Add migration/init logic to create DB if missing
-- [ ] Document schema and persistence approach in docs/
+- [x] Document schema and persistence approach in docs/
 - [ ] Obtain user sign-off before backend API implementation
 
 ### Tests
@@ -98,15 +100,15 @@ This plan reflects approved decisions:
 ## Part 6: Backend board APIs
 
 ### Checklist
-- [ ] Implement read board endpoint for signed-in user
-- [ ] Implement update board endpoint for signed-in user
-- [ ] Validate payload shape and reject malformed board updates
-- [ ] Ensure DB file auto-creates if not present
+- [x] Implement read board endpoint for signed-in user
+- [x] Implement update board endpoint for signed-in user
+- [x] Validate payload shape and reject malformed board updates
+- [x] Ensure DB file auto-creates if not present
 
 ### Tests
-- [ ] Pytest unit tests for service/repository logic
-- [ ] Integration/API tests using FastAPI test client and SQLite
-- [ ] Auth-required tests for all board endpoints
+- [x] Pytest unit tests for service/repository logic
+- [x] Integration/API tests using FastAPI test client and SQLite
+- [x] Auth-required tests for all board endpoints
 
 ### Success criteria
 - [ ] Signed-in users can read/update their persisted board safely
@@ -114,18 +116,18 @@ This plan reflects approved decisions:
 ## Part 7: Frontend to backend integration
 
 ### Checklist
-- [ ] Replace in-memory board state with backend-backed fetch/update flow
-- [ ] Add loading and error states for board sync
-- [ ] Keep drag/edit UX responsive while persisting updates
-- [ ] Confirm refresh loads latest persisted board
+- [x] Replace in-memory board state with backend-backed fetch/update flow
+- [x] Add loading and error states for board sync
+- [x] Keep drag/edit UX responsive while persisting updates
+- [x] Confirm refresh loads latest persisted board
 
 ### Tests
-- [ ] Frontend unit tests for API client/state behavior
+- [x] Frontend unit tests for API client/state behavior
 - [ ] Integration tests with mocked API failures
 - [ ] E2E tests for persistence across reloads
 
 ### Success criteria
-- [ ] Board changes remain after refresh and container restart
+- [x] Board changes remain after refresh and container restart
 
 ## Part 8: AI connectivity with OpenAI
 

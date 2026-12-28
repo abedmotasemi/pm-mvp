@@ -2,71 +2,101 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { KanbanBoard } from "@/components/KanbanBoard";
-
-type SessionResponse = {
-  authenticated: boolean;
-  username?: string;
-};
+import {
+  fetchBoard,
+  fetchSession,
+  loginRequest,
+  logoutRequest,
+  saveBoard,
+} from "@/lib/api";
+import { type BoardData } from "@/lib/kanban";
 
 export default function Home() {
   const [isLoading, setIsLoading] = useState(true);
+  const [isBoardLoading, setIsBoardLoading] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [board, setBoard] = useState<BoardData | null>(null);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [boardError, setBoardError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
-    const fetchSession = async () => {
+    const loadSession = async () => {
       try {
-        const response = await fetch("/api/session", { credentials: "include" });
-        const data = (await response.json()) as SessionResponse;
+        const data = await fetchSession();
         setIsAuthenticated(Boolean(data.authenticated));
       } catch {
-        setError("Unable to reach the server. Please try again.");
+        setAuthError("Unable to reach the server. Please try again.");
       } finally {
         setIsLoading(false);
       }
     };
 
-    void fetchSession();
+    void loadSession();
   }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setBoard(null);
+      return;
+    }
+
+    const loadBoard = async () => {
+      setIsBoardLoading(true);
+      setBoardError(null);
+      try {
+        const nextBoard = await fetchBoard();
+        setBoard(nextBoard);
+      } catch {
+        setBoardError("Unable to load board data. Please refresh.");
+      } finally {
+        setIsBoardLoading(false);
+      }
+    };
+
+    void loadBoard();
+  }, [isAuthenticated]);
 
   const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setError(null);
+    setAuthError(null);
 
     try {
-      const response = await fetch("/api/login", {
-        method: "POST",
-        credentials: "include",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ username, password }),
-      });
-
-      if (!response.ok) {
-        setError("Invalid credentials. Use user / password.");
-        return;
-      }
-
+      await loginRequest(username, password);
       setIsAuthenticated(true);
       setUsername("");
       setPassword("");
     } catch {
-      setError("Unable to sign in right now. Please try again.");
+      setAuthError("Invalid credentials. Use user / password.");
     }
   };
 
   const handleLogout = async () => {
-    setError(null);
+    setAuthError(null);
+    setBoardError(null);
+    setSaveError(null);
     try {
-      await fetch("/api/logout", {
-        method: "POST",
-        credentials: "include",
-      });
+      await logoutRequest();
     } finally {
       setIsAuthenticated(false);
+    }
+  };
+
+  const handleBoardChange = async (nextBoard: BoardData) => {
+    setBoard(nextBoard);
+    setSaveError(null);
+    setIsSaving(true);
+
+    try {
+      const savedBoard = await saveBoard(nextBoard);
+      setBoard(savedBoard);
+    } catch {
+      setSaveError("Unable to save changes right now.");
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -116,7 +146,7 @@ export default function Home() {
               autoComplete="current-password"
             />
 
-            {error ? <p className="text-sm text-red-600">{error}</p> : null}
+            {authError ? <p className="text-sm text-red-600">{authError}</p> : null}
 
             <button
               type="submit"
@@ -133,7 +163,7 @@ export default function Home() {
   return (
     <div>
       <div className="mx-auto flex max-w-[1500px] justify-end px-6 pt-6">
-        {error ? <p className="mr-4 self-center text-sm text-red-600">{error}</p> : null}
+        {boardError ? <p className="mr-4 self-center text-sm text-red-600">{boardError}</p> : null}
         <button
           type="button"
           onClick={handleLogout}
@@ -142,7 +172,18 @@ export default function Home() {
           Log out
         </button>
       </div>
-      <KanbanBoard />
+      {isBoardLoading || !board ? (
+        <main className="mx-auto flex min-h-[50vh] max-w-3xl items-center justify-center px-6">
+          <p className="text-sm font-medium text-[var(--gray-text)]">Loading board...</p>
+        </main>
+      ) : (
+        <KanbanBoard
+          board={board}
+          onBoardChange={handleBoardChange}
+          isSaving={isSaving}
+          saveError={saveError}
+        />
+      )}
     </div>
   );
 }

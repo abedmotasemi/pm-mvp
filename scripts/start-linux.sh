@@ -6,8 +6,10 @@ CONTAINER_NAME="pm-mvp-container"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+DATA_DIR="$ROOT_DIR/data"
 
 cd "$ROOT_DIR"
+mkdir -p "$DATA_DIR"
 
 if docker ps -a --format '{{.Names}}' | grep -Fxq "$CONTAINER_NAME"; then
   docker rm -f "$CONTAINER_NAME" >/dev/null
@@ -16,9 +18,9 @@ fi
 docker build -t "$IMAGE_NAME" .
 
 if [[ -f .env ]]; then
-  docker run -d --name "$CONTAINER_NAME" -p 8000:8000 --env-file .env "$IMAGE_NAME"
+  docker run -d --name "$CONTAINER_NAME" -p 8000:8000 -v "$DATA_DIR:/app/data" --env-file .env "$IMAGE_NAME"
 else
-  docker run -d --name "$CONTAINER_NAME" -p 8000:8000 "$IMAGE_NAME"
+  docker run -d --name "$CONTAINER_NAME" -p 8000:8000 -v "$DATA_DIR:/app/data" "$IMAGE_NAME"
 fi
 
 if command -v curl >/dev/null 2>&1; then

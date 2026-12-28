@@ -16,6 +16,8 @@ The backend is a Python FastAPI service that will:
 - /api/health returns a basic health payload
 - Docker image runs this backend with uv-managed dependency installation
 - Cookie-based auth endpoints exist: /api/session, /api/login, /api/logout
+- DB-backed board endpoints exist: GET /api/board and PUT /api/board
+- SQLite schema auto-creates on startup and board is stored as one JSON blob per user
 
 ## Design expectations for later parts
 

@@ -20,7 +20,7 @@ type KanbanBoardProps = {
   onBoardChange: (board: BoardData) => void;
   isSaving?: boolean;
   saveError?: string | null;
-  rightPanel?: ReactNode;
+  topPanel?: ReactNode;
 };
 
 export const KanbanBoard = ({
@@ -28,7 +28,7 @@ export const KanbanBoard = ({
   onBoardChange,
   isSaving = false,
   saveError = null,
-  rightPanel,
+  topPanel,
 }: KanbanBoardProps) => {
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
 
@@ -153,19 +153,15 @@ export const KanbanBoard = ({
           </div>
         </header>
 
+        {topPanel}
+
         <DndContext
           sensors={sensors}
           collisionDetection={closestCorners}
           onDragStart={handleDragStart}
           onDragEnd={handleDragEnd}
         >
-          <section
-            className={
-              rightPanel
-                ? "grid gap-6 lg:grid-cols-[repeat(5,minmax(0,1fr))_minmax(300px,340px)]"
-                : "grid gap-6 lg:grid-cols-5"
-            }
-          >
+          <section className="grid gap-6 lg:grid-cols-5">
             {board.columns.map((column) => (
               <KanbanColumn
                 key={column.id}
@@ -176,7 +172,6 @@ export const KanbanBoard = ({
                 onDeleteCard={handleDeleteCard}
               />
             ))}
-            {rightPanel ? <div className="lg:self-start">{rightPanel}</div> : null}
           </section>
           <DragOverlay>
             {activeCard ? (

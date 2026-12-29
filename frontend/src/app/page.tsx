@@ -189,7 +189,7 @@ export default function Home() {
           onBoardChange={handleBoardChange}
           isSaving={isSaving}
           saveError={saveError}
-          rightPanel={<AIChatSidebar onBoardUpdated={handleBoardUpdatedFromAI} />}
+          topPanel={<AIChatSidebar onBoardUpdated={handleBoardUpdatedFromAI} />}
         />
       )}
     </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
 	requestBoardChat,
 	type BoardChatHistoryMessage,
@@ -16,6 +16,14 @@ export const AIChatSidebar = ({ onBoardUpdated }: AIChatSidebarProps) => {
 	const [question, setQuestion] = useState("");
 	const [isSending, setIsSending] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+
+	const messagesRef = useRef<HTMLDivElement>(null);
+
+	useEffect(() => {
+		if (messagesRef.current) {
+			messagesRef.current.scrollTop = messagesRef.current.scrollHeight;
+		}
+	}, [messages]);
 
 	const hasMessages = useMemo(() => messages.length > 0, [messages]);
 
@@ -53,15 +61,19 @@ export const AIChatSidebar = ({ onBoardUpdated }: AIChatSidebarProps) => {
 	};
 
 	return (
-		<aside className="h-fit rounded-3xl border border-[var(--stroke)] bg-white/95 shadow-[var(--shadow)] backdrop-blur lg:sticky lg:top-6">
-			<header className="border-b border-[var(--stroke)] px-4 py-3">
+		<aside className="rounded-3xl border border-[var(--stroke)] bg-white/95 shadow-[var(--shadow)] backdrop-blur lg:grid lg:grid-cols-[180px_minmax(0,1fr)_380px]">
+			<header className="border-b border-[var(--stroke)] px-6 py-4 lg:border-b-0 lg:border-r">
 				<p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[var(--gray-text)]">
 					AI Assistant
 				</p>
 				<h2 className="mt-1 text-base font-semibold text-[var(--navy-dark)]">Board Chat</h2>
 			</header>
 
-			<div className="h-[320px] overflow-y-auto px-4 py-3" data-testid="ai-chat-messages">
+			<div
+				ref={messagesRef}
+				className="h-[180px] overflow-y-auto px-4 py-4"
+				data-testid="ai-chat-messages"
+			>
 				{hasMessages ? (
 					<div className="space-y-3">
 						{messages.map((message, index) => (
@@ -83,7 +95,7 @@ export const AIChatSidebar = ({ onBoardUpdated }: AIChatSidebarProps) => {
 				)}
 			</div>
 
-			<form className="border-t border-[var(--stroke)] p-3" onSubmit={handleSubmit}>
+			<form className="border-t border-[var(--stroke)] p-4 lg:border-l lg:border-t-0" onSubmit={handleSubmit}>
 				<textarea
 					value={question}
 					onChange={(event) => setQuestion(event.target.value)}

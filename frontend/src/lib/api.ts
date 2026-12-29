@@ -5,12 +5,37 @@ type SessionResponse = {
 	username?: string;
 };
 
+export type BoardChatHistoryMessage = {
+	role: "user" | "assistant";
+	content: string;
+};
+
+export type BoardChatResponse = {
+	assistant_message: string;
+	operations: unknown[];
+	board: BoardData;
+};
+
 const withCreds: RequestInit = {
 	credentials: "include",
 };
 
 const parseResponse = async <T>(response: Response): Promise<T> => {
 	if (!response.ok) {
+		let detail = "";
+		try {
+			const payload = (await response.json()) as { detail?: string };
+			if (typeof payload.detail === "string") {
+				detail = payload.detail;
+			}
+		} catch {
+			detail = "";
+		}
+
+		if (detail) {
+			throw new Error(detail);
+		}
+
 		throw new Error(`Request failed with status ${response.status}`);
 	}
 	return (await response.json()) as T;
@@ -62,4 +87,20 @@ export const saveBoard = async (board: BoardData): Promise<BoardData> => {
 	});
 
 	return parseResponse<BoardData>(response);
+};
+
+export const requestBoardChat = async (
+	question: string,
+	history: BoardChatHistoryMessage[]
+): Promise<BoardChatResponse> => {
+	const response = await fetch("/api/ai/board-chat", {
+		...withCreds,
+		method: "POST",
+		headers: {
+			"Content-Type": "application/json",
+		},
+		body: JSON.stringify({ question, history }),
+	});
+
+	return parseResponse<BoardChatResponse>(response);
 };

@@ -1,0 +1,104 @@
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from backend.app import main as main_module
+from backend.app.main import SESSIONS, app
+from backend.app.storage import reset_db_for_tests, set_db_path
+
+
+client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def configure_test_db(tmp_path: Path) -> None:
+    db_path = tmp_path / "test_db.sqlite3"
+    set_db_path(db_path)
+    reset_db_for_tests()
+    SESSIONS.clear()
+
+
+def _login() -> None:
+    response = client.post(
+        "/api/login",
+        json={"username": "user", "password": "password"},
+    )
+    assert response.status_code == 200
+
+
+def test_board_chat_requires_authentication() -> None:
+    response = client.post("/api/ai/board-chat", json={"question": "hello", "history": []})
+    assert response.status_code == 401
+
+
+def test_board_chat_applies_operation_and_persists(monkeypatch: pytest.MonkeyPatch) -> None:
+    _login()
+
+    def fake_board_chat_response(**_: object) -> dict:
+        return {
+            "assistant_message": "Added a card",
+            "operations": [
+                {
+                    "type": "create",
+                    "column_id": "col-backlog",
+                    "card": {
+                        "id": "card-ai-1",
+                        "title": "AI card",
+                        "details": "Created by AI",
+                    },
+                }
+            ],
+        }
+
+    monkeypatch.setattr(main_module.openai_client, "board_chat_response", fake_board_chat_response)
+
+    response = client.post(
+        "/api/ai/board-chat",
+        json={"question": "add a card", "history": []},
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["assistant_message"] == "Added a card"
+    assert payload["board"]["cards"]["card-ai-1"]["title"] == "AI card"
+
+    board_response = client.get("/api/board")
+    assert board_response.status_code == 200
+    board_payload = board_response.json()
+    assert "card-ai-1" in board_payload["cards"]
+
+
+def test_board_chat_rejects_invalid_operation_without_persisting(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _login()
+
+    original_board = client.get("/api/board").json()
+
+    def fake_board_chat_response(**_: object) -> dict:
+        return {
+            "assistant_message": "Trying invalid update",
+            "operations": [
+                {
+                    "type": "move",
+                    "card_id": "missing-card",
+                    "target_column_id": "col-backlog",
+                }
+            ],
+        }
+
+    monkeypatch.setattr(main_module.openai_client, "board_chat_response", fake_board_chat_response)
+
+    response = client.post(
+        "/api/ai/board-chat",
+        json={"question": "move unknown", "history": []},
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert "could not safely translate" in payload["assistant_message"]
+    assert payload["operations"] == []
+    assert payload["board"] == original_board
+
+    board_response = client.get("/api/board")
+    assert board_response.status_code == 200
+    assert board_response.json() == original_board

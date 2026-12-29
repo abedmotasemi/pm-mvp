@@ -29,6 +29,8 @@ It currently runs fully client-side with in-memory board data and no backend int
 - Users can log out via /api/logout
 - Board is loaded from backend via /api/board after sign-in
 - Board updates are persisted with PUT /api/board on user changes
+- AI sidebar chat is available and calls POST /api/ai/board-chat
+- AI responses can update board state and refresh UI automatically
 - Fixed five columns, each renameable
 - Cards can be created, deleted, and moved across columns
 - Board state persists across refresh and container restart

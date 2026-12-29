@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import { AIChatSidebar } from "@/components/AIChatSidebar";
 import { KanbanBoard } from "@/components/KanbanBoard";
 import {
   fetchBoard,
@@ -100,6 +101,12 @@ export default function Home() {
     }
   };
 
+  const handleBoardUpdatedFromAI = (nextBoard: BoardData) => {
+    setBoard(nextBoard);
+    setSaveError(null);
+    setBoardError(null);
+  };
+
   if (isLoading) {
     return (
       <main className="mx-auto flex min-h-screen max-w-3xl items-center justify-center px-6">
@@ -182,6 +189,7 @@ export default function Home() {
           onBoardChange={handleBoardChange}
           isSaving={isSaving}
           saveError={saveError}
+          rightPanel={<AIChatSidebar onBoardUpdated={handleBoardUpdatedFromAI} />}
         />
       )}
     </div>

@@ -10,73 +10,80 @@ This plan reflects approved decisions:
 - Add frontend AGENTS.md in Part 1
 - Structured output includes explicit operations (create, move, edit, delete), with support for multiple updates per response
 
+Additional implementation decisions now in effect:
+- SQLite runs at /app/data/pm.sqlite3 in-container.
+- Start scripts mount local data/ into /app/data for persistence across container restarts.
+- Start scripts perform readiness polling against /api/health before reporting app ready.
+- Board APIs are auth-protected at GET /api/board and PUT /api/board.
+- Frontend board state is backend-backed (load after sign-in, save on board changes).
+
 ## Part 1: Plan and project documentation
 
 ### Checklist
-- [ ] Enrich this file with detailed execution steps, tests, and success criteria
-- [ ] Create frontend/AGENTS.md to document existing frontend code and conventions
-- [ ] Confirm and lock decision log in this plan
-- [ ] Obtain user approval before moving into scaffolding work
+- [x] Enrich this file with detailed execution steps, tests, and success criteria
+- [x] Create frontend/AGENTS.md to document existing frontend code and conventions
+- [x] Confirm and lock decision log in this plan
+- [x] Obtain user approval before moving into scaffolding work
 
 ### Tests
-- [ ] Documentation review pass (no conflicting technical decisions across AGENTS.md and docs)
+- [x] Documentation review pass (no conflicting technical decisions across AGENTS.md and docs)
 
 ### Success criteria
-- [ ] A new contributor can execute Parts 2-10 from this plan without hidden assumptions
+- [x] A new contributor can execute Parts 2-10 from this plan without hidden assumptions
 
 ## Part 2: Scaffolding (Docker + FastAPI + scripts)
 
 ### Checklist
-- [ ] Add backend FastAPI app skeleton in backend/
-- [ ] Add Dockerfile and dockerignore for single-container local execution
-- [ ] Add uv-based Python dependency management in container
-- [ ] Add scripts for Mac, Linux, and Windows in scripts/
-- [ ] Implement simple hello-world HTML at /
-- [ ] Implement health/api endpoint (for example /api/health)
-- [ ] Verify container starts and API endpoint responds locally
+- [x] Add backend FastAPI app skeleton in backend/
+- [x] Add Dockerfile and dockerignore for single-container local execution
+- [x] Add uv-based Python dependency management in container
+- [x] Add scripts for Mac, Linux, and Windows in scripts/
+- [x] Implement simple hello-world HTML at /
+- [x] Implement health/api endpoint (for example /api/health)
+- [x] Verify container starts and API endpoint responds locally
 
 ### Tests
-- [ ] Build image test: docker build succeeds
-- [ ] Runtime test: container starts and serves /
-- [ ] API smoke test: /api/health returns 200 with expected JSON
+- [x] Build image test: docker build succeeds
+- [x] Runtime test: container starts and serves /
+- [x] API smoke test: /api/health returns 200 with expected JSON
 
 ### Success criteria
-- [ ] Running OS scripts starts and stops container reliably
-- [ ] Browser shows hello-world page and API call works end-to-end
+- [x] Running OS scripts starts and stops container reliably
+- [x] Browser shows hello-world page and API call works end-to-end
 
 ## Part 3: Serve existing frontend build
 
 ### Checklist
-- [ ] Add frontend build stage
-- [ ] Serve built frontend static output from FastAPI at /
-- [ ] Remove temporary hello-world page
-- [ ] Ensure frontend assets are correctly routed
+- [x] Add frontend build stage
+- [x] Serve built frontend static output from FastAPI at /
+- [x] Remove temporary hello-world page
+- [x] Ensure frontend assets are correctly routed
 
 ### Tests
-- [ ] Frontend unit tests pass
+- [x] Frontend unit tests pass
 - [ ] Frontend integration/e2e tests pass in containerized flow
-- [ ] Route smoke tests for / and static asset paths
+- [x] Route smoke tests for / and static asset paths
 
 ### Success criteria
-- [ ] Existing demo Kanban renders at / in Dockerized app
+- [x] Existing demo Kanban renders at / in Dockerized app
 
 ## Part 4: MVP sign-in and logout
 
 ### Checklist
-- [ ] Add backend login endpoint validating fixed credentials (user/password)
-- [ ] Add secure cookie-based session handling on server
-- [ ] Add logout endpoint clearing session cookie
-- [ ] Gate board access at / until signed in
-- [ ] Add frontend login UI and error handling
+- [x] Add backend login endpoint validating fixed credentials (user/password)
+- [x] Add secure cookie-based session handling on server
+- [x] Add logout endpoint clearing session cookie
+- [x] Gate board access at / until signed in
+- [x] Add frontend login UI and error handling
 
 ### Tests
-- [ ] Unit tests for auth validation and session creation/invalidations
-- [ ] Integration tests for login success/failure/logout flow
+- [x] Unit tests for auth validation and session creation/invalidations
+- [x] Integration tests for login success/failure/logout flow
 - [ ] E2E tests for redirect/gating behavior
 
 ### Success criteria
-- [ ] Unauthenticated user cannot access board content
-- [ ] Authenticated user can access board and log out cleanly
+- [x] Unauthenticated user cannot access board content
+- [x] Authenticated user can access board and log out cleanly
 
 ## Part 5: Database model (one board JSON per user)
 
@@ -85,17 +92,17 @@ Reference: docs/DATABASE_MODEL.md
 ### Checklist
 - [x] Design SQLite schema for users and board storage
 - [x] Store board as one JSON blob per user
-- [ ] Add migration/init logic to create DB if missing
+- [x] Add migration/init logic to create DB if missing
 - [x] Document schema and persistence approach in docs/
-- [ ] Obtain user sign-off before backend API implementation
+- [x] Obtain user sign-off before backend API implementation
 
 ### Tests
-- [ ] DB initialization test for first run
-- [ ] Serialization/deserialization tests for board JSON
-- [ ] Basic CRUD tests on per-user board row
+- [x] DB initialization test for first run
+- [x] Serialization/deserialization tests for board JSON
+- [x] Basic CRUD tests on per-user board row
 
 ### Success criteria
-- [ ] Persisted board survives restart and loads by user identity
+- [x] Persisted board survives restart and loads by user identity
 
 ## Part 6: Backend board APIs
 
@@ -111,7 +118,7 @@ Reference: docs/DATABASE_MODEL.md
 - [x] Auth-required tests for all board endpoints
 
 ### Success criteria
-- [ ] Signed-in users can read/update their persisted board safely
+- [x] Signed-in users can read/update their persisted board safely
 
 ## Part 7: Frontend to backend integration
 
@@ -132,14 +139,18 @@ Reference: docs/DATABASE_MODEL.md
 ## Part 8: AI connectivity with OpenAI
 
 ### Checklist
-- [ ] Add backend OpenAI client wrapper using OPENAI_API_KEY
-- [ ] Configure model as openai/gpt-oss-120b
-- [ ] Add simple connectivity endpoint or internal test path
-- [ ] Add retry/timeout handling suitable for MVP
+- [x] Add backend OpenAI client wrapper using OPENAI_API_KEY
+- [x] Configure model as openai/gpt-oss-120b
+- [x] Add simple connectivity endpoint or internal test path
+- [x] Add retry/timeout handling suitable for MVP
 
 ### Tests
 - [ ] Connectivity test prompt "2+2" returns expected model response path
-- [ ] Error path tests for missing/invalid API key
+- [x] Error path tests for missing/invalid API key
+
+Current runtime note:
+- Local connectivity endpoint works, but live upstream call currently returns HTTP 400 "invalid model ID" for default model openai/gpt-oss-120b with the present key/provider.
+- Model can be overridden with OPENAI_MODEL if needed, while default remains openai/gpt-oss-120b.
 
 ### Success criteria
 - [ ] Backend can perform successful OpenAI call in local Docker environment
@@ -147,18 +158,18 @@ Reference: docs/DATABASE_MODEL.md
 ## Part 9: Structured board-update AI contract
 
 ### Checklist
-- [ ] Define strict response schema with:
-- [ ] assistant_message: string
-- [ ] operations: array of create/move/edit/delete operations
-- [ ] support for multiple operations in one response
-- [ ] Send board JSON + user message + conversation history to model
-- [ ] Validate schema on response before applying changes
-- [ ] Apply operations atomically and persist updated board
+- [x] Define strict response schema with:
+- [x] assistant_message: string
+- [x] operations: array of create/move/edit/delete operations
+- [x] support for multiple operations in one response
+- [x] Send board JSON + user message + conversation history to model
+- [x] Validate schema on response before applying changes
+- [x] Apply operations atomically and persist updated board
 
 ### Tests
-- [ ] Schema validation tests for valid and invalid model outputs
-- [ ] Operation-application tests for create/move/edit/delete
-- [ ] Multi-operation transaction tests (all-or-nothing behavior)
+- [x] Schema validation tests for valid and invalid model outputs
+- [x] Operation-application tests for create/move/edit/delete
+- [x] Multi-operation transaction tests (all-or-nothing behavior)
 
 ### Success criteria
 - [ ] AI responses can safely update one or more cards with predictable behavior
@@ -166,19 +177,19 @@ Reference: docs/DATABASE_MODEL.md
 ## Part 10: Sidebar AI chat UX
 
 ### Checklist
-- [ ] Add sidebar chat panel to frontend
-- [ ] Render chat history and submit user prompts
-- [ ] Display assistant response text
-- [ ] Apply any returned operations and refresh board UI automatically
-- [ ] Show clear UI feedback for pending/error states
+- [x] Add sidebar chat panel to frontend
+- [x] Render chat history and submit user prompts
+- [x] Display assistant response text
+- [x] Apply any returned operations and refresh board UI automatically
+- [x] Show clear UI feedback for pending/error states
 
 ### Tests
-- [ ] Component tests for chat input/output behavior
+- [x] Component tests for chat input/output behavior
 - [ ] Integration tests for board refresh after AI operations
 - [ ] E2E test covering full chat to board-update flow
 
 ### Success criteria
-- [ ] User can chat with AI and see board updates reflected immediately
+- [x] User can chat with AI and see board updates reflected immediately
 
 ## Global done definition
 

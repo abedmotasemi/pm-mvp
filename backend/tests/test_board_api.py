@@ -5,7 +5,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.app.main import SESSIONS, app
+from backend.app.main import app
+from backend.app.sessions import SESSIONS
 from backend.app.storage import get_db_path, reset_db_for_tests, set_db_path
 
 
@@ -95,6 +96,10 @@ def _duplicate_column_id(board: dict) -> None:
     board["columns"][1]["id"] = "col-backlog"
 
 
+def _mismatched_card_id(board: dict) -> None:
+    board["cards"]["card-1"]["id"] = "card-9"
+
+
 def _long_title(board: dict) -> None:
     board["cards"]["card-1"]["title"] = "x" * 201
 
@@ -107,6 +112,7 @@ def _long_title(board: dict) -> None:
         _orphan_card,
         _missing_column,
         _duplicate_column_id,
+        _mismatched_card_id,
         _long_title,
     ],
 )

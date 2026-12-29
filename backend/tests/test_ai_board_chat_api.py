@@ -3,8 +3,9 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.app import main as main_module
-from backend.app.main import SESSIONS, app
+from backend.app.ai.client import openai_client
+from backend.app.main import app
+from backend.app.sessions import SESSIONS
 from backend.app.storage import reset_db_for_tests, set_db_path
 
 
@@ -51,7 +52,7 @@ def test_board_chat_applies_operation_and_persists(monkeypatch: pytest.MonkeyPat
             ],
         }
 
-    monkeypatch.setattr(main_module.openai_client, "board_chat_response", fake_board_chat_response)
+    monkeypatch.setattr(openai_client, "board_chat_response", fake_board_chat_response)
 
     response = client.post(
         "/api/ai/board-chat",
@@ -89,7 +90,7 @@ def test_board_chat_rejects_invalid_operation_without_persisting(
             ],
         }
 
-    monkeypatch.setattr(main_module.openai_client, "board_chat_response", fake_board_chat_response)
+    monkeypatch.setattr(openai_client, "board_chat_response", fake_board_chat_response)
 
     response = client.post(
         "/api/ai/board-chat",
@@ -122,7 +123,7 @@ def test_board_chat_keeps_edits_made_while_the_model_replies(
             ],
         }
 
-    monkeypatch.setattr(main_module.openai_client, "board_chat_response", fake_board_chat_response)
+    monkeypatch.setattr(openai_client, "board_chat_response", fake_board_chat_response)
 
     response = client.post("/api/ai/board-chat", json={"question": "Move card-1 to Done"})
 
@@ -130,3 +131,13 @@ def test_board_chat_keeps_edits_made_while_the_model_replies(
     assert response.json()["board"] == saved
     assert saved["columns"][0]["title"] == "Edited meanwhile"
     assert "card-1" in saved["columns"][4]["cardIds"]
+
+
+def test_board_chat_reports_an_unusable_model_reply(monkeypatch: pytest.MonkeyPatch) -> None:
+    _login()
+    monkeypatch.setattr(openai_client, "board_chat_response", lambda **_: {"operations": "none"})
+
+    response = client.post("/api/ai/board-chat", json={"question": "Hi"})
+
+    assert response.status_code == 502
+    assert response.json() == {"detail": "Invalid structured AI response"}

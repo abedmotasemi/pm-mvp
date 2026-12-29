@@ -4,7 +4,7 @@ from collections.abc import Callable
 import httpx
 import pytest
 
-from backend.app.ai_client import (
+from backend.app.ai.client import (
     MAX_HISTORY_MESSAGES,
     RESPONSE_SCHEMA,
     AIAuthError,
@@ -127,3 +127,19 @@ def test_schema_follows_openai_strict_mode() -> None:
                 check(value)
 
     check(RESPONSE_SCHEMA)
+
+
+def test_openrouter_uses_its_own_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("OPENROUTER_API_KEY", "router-key")
+    sent: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return _completion("4")
+
+    client = _client(handler)
+    client.base_url = "https://openrouter.ai/api/v1"
+    client.connectivity_test("2+2")
+
+    assert sent[0].headers["Authorization"] == "Bearer router-key"
+    assert "X-Title" in sent[0].headers

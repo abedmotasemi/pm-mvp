@@ -61,20 +61,24 @@ RESPONSE_SCHEMA = _strict_object(
 )
 
 
-class AIConfigError(Exception):
+class AIError(Exception):
+    """Base class for errors that are reported to the user."""
+
+
+class AIConfigError(AIError):
     pass
 
 
-class AIAuthError(Exception):
+class AIAuthError(AIError):
     pass
 
 
-class AIRequestError(Exception):
+class AIRequestError(AIError):
     pass
 
 
 class AITransientError(Exception):
-    pass
+    """A temporary failure worth retrying. Never leaves this module."""
 
 
 class OpenAIClient:
@@ -199,3 +203,6 @@ def _extract_error(response: httpx.Response) -> tuple[str | None, str]:
         return error.get("type"), str(error["message"])[:300]
     except (ValueError, KeyError, TypeError, AttributeError):
         return None, response.text[:300] or "unknown error"
+
+
+openai_client = OpenAIClient()

@@ -2,7 +2,8 @@ import time
 
 from fastapi.testclient import TestClient
 
-from backend.app.main import SESSIONS, app
+from backend.app.main import app
+from backend.app.sessions import SESSIONS
 
 
 client = TestClient(app)

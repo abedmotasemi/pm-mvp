@@ -209,6 +209,8 @@ Not checked: Windows and Linux scripts, access from another device on the networ
 
 ## Resolution
 
+File paths and line numbers above refer to the reviewed commit. The backend has since been split into `app/api/`, `app/ai/`, `schemas.py` and `sessions.py`.
+
 All findings were addressed on 2026-12-29. Points where the fix differs from the proposed action, or where work remains:
 
 - H3: writes re-read the board in one transaction, and `version` was added now, not later. The board is also locked in the UI while an AI reply is pending.

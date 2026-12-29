@@ -48,15 +48,17 @@ One container serves everything from one origin. The Next.js app is a static exp
 
 **Board document.** The whole board is one JSON object, `{columns: [{id, title, cardIds}], cards: {id: {id, title, details}}}`, stored as a blob per user in SQLite. The API adds `version`, which is stored in its own column. Its shape is defined in several places that must change together:
 - `frontend/src/lib/kanban.ts` (types)
-- `backend/app/main.py` (Pydantic payloads, which also enforce the fixed columns and one column per card)
+- `backend/app/schemas.py` (Pydantic payloads, which also enforce the fixed columns and one column per card)
 - `backend/app/storage.py` (`DEFAULT_BOARD`, seeded on first read)
-- `backend/app/ai_client.py` (`RESPONSE_SCHEMA`; OpenAI strict mode needs every property listed as required, so unused ones are nullable)
-- `backend/app/board_ops.py` (how operations mutate it)
+- `backend/app/ai/client.py` (`RESPONSE_SCHEMA`; OpenAI strict mode needs every property listed as required, so unused ones are nullable)
+- `backend/app/ai/operations.py` (how operations mutate it)
+
+**Backend layout.** `main.py` only wires the app together. Routers in `api/` stay thin and take `CurrentUser` to require sign-in. AI logic lives in `ai/`: any `AIError` raised there becomes a 500 (missing key) or 502 (provider problem) through one exception handler.
 
 **User edits.** `frontend/src/lib/useBoard.ts` owns board state. `KanbanBoard` is controlled: it calls `onBoardChange` with a complete new board, which shows immediately and is saved with `PUT /api/board`, one request at a time and always sending the newest board. Only `version` is taken from save responses, so a slow reply cannot overwrite newer edits. A 409 (stale version) reloads the board, and a 401 returns to sign-in.
 
 **AI edits.** `POST /api/ai/board-chat` sends the stored board to the model, which returns `assistant_message` plus `operations` (create/move/edit/delete). These are applied all-or-nothing inside `update_board`, to the board as it is after the model replies. Invalid operations change nothing and return 200 with an explanation. The client saves pending edits before sending a message, and locks the board until the reply arrives.
 
-**Sessions** live in an in-memory dict (`SESSIONS` in `main.py`), with an 8-hour expiry, so a backend restart signs everyone out. Boards persist through the `data/` mount.
+**Sessions** live in an in-memory dict (`SESSIONS` in `backend/app/sessions.py`), with an 8-hour expiry, so a backend restart signs everyone out. Boards persist through the `data/` mount.
 
 **AI configuration** comes from `.env`, passed to the container by the start scripts and not loaded by the Python code. `OPENAI_BASE_URL` and `OPENAI_MODEL` override the defaults. If the base URL contains `openrouter.ai`, `OPENROUTER_API_KEY` is preferred over `OPENAI_API_KEY`.

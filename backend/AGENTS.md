@@ -9,10 +9,14 @@ The backend is a Python FastAPI service that:
 
 ## Modules
 
-- app/main.py: routes, request models and validation, in-memory sessions with an 8-hour expiry
+- app/main.py: creates the app, registers routers, and serves the frontend
+- app/api/: one thin router per area (auth, board, ai)
+- app/schemas.py: request and response models, and the board validation rules
+- app/sessions.py: in-memory sessions with an 8-hour expiry; routes take CurrentUser to require sign-in
 - app/storage.py: SQLite access; all board writes go through update_board, which is atomic and versioned
-- app/board_ops.py: applies AI operations (create/move/edit/delete) to a board
-- app/ai_client.py: chat completions with retries, and the strict response schema
+- app/ai/chat.py: turns a chat message into a reply and board changes
+- app/ai/operations.py: applies AI operations (create/move/edit/delete) to a board
+- app/ai/client.py: model requests with retries, and the strict response schema
 
 ## Routes
 

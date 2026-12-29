@@ -3,9 +3,9 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.app import main as main_module
-from backend.app.ai_client import AIAuthError
-from backend.app.main import SESSIONS, app
+from backend.app.ai.client import AIAuthError, openai_client
+from backend.app.main import app
+from backend.app.sessions import SESSIONS
 from backend.app.storage import reset_db_for_tests, set_db_path
 
 
@@ -51,7 +51,7 @@ def test_ai_connectivity_invalid_api_key_error_path(
     def fake_connectivity_test(prompt: str) -> dict:
         raise AIAuthError("OpenAI authentication failed")
 
-    monkeypatch.setattr(main_module.openai_client, "connectivity_test", fake_connectivity_test)
+    monkeypatch.setattr(openai_client, "connectivity_test", fake_connectivity_test)
 
     response = client.get("/api/ai/connectivity")
 
@@ -65,12 +65,12 @@ def test_ai_connectivity_success_path(monkeypatch: pytest.MonkeyPatch) -> None:
     def fake_connectivity_test(prompt: str) -> dict:
         assert prompt == "2+2"
         return {
-            "model": "openai/gpt-oss-120b",
+            "model": "gpt-4.1-mini",
             "prompt": prompt,
             "response_text": "4",
         }
 
-    monkeypatch.setattr(main_module.openai_client, "connectivity_test", fake_connectivity_test)
+    monkeypatch.setattr(openai_client, "connectivity_test", fake_connectivity_test)
 
     response = client.get("/api/ai/connectivity")
 

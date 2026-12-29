@@ -1,9 +1,11 @@
 "use client";
 
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useState } from "react";
+import clsx from "clsx";
 import {
   DndContext,
   DragOverlay,
+  KeyboardSensor,
   PointerSensor,
   useSensor,
   useSensors,
@@ -11,6 +13,7 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
+import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { KanbanColumn } from "@/components/KanbanColumn";
 import { KanbanCardPreview } from "@/components/KanbanCardPreview";
 import { createId, moveCard, type BoardData } from "@/lib/kanban";
@@ -20,6 +23,8 @@ type KanbanBoardProps = {
   onBoardChange: (board: BoardData) => void;
   isSaving?: boolean;
   saveError?: string | null;
+  onRetrySave?: () => void;
+  isLocked?: boolean;
   topPanel?: ReactNode;
 };
 
@@ -28,6 +33,8 @@ export const KanbanBoard = ({
   onBoardChange,
   isSaving = false,
   saveError = null,
+  onRetrySave,
+  isLocked = false,
   topPanel,
 }: KanbanBoardProps) => {
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
@@ -35,10 +42,11 @@ export const KanbanBoard = ({
   const sensors = useSensors(
     useSensor(PointerSensor, {
       activationConstraint: { distance: 6 },
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
     })
   );
-
-  const cardsById = useMemo(() => board.cards, [board.cards]);
 
   const handleDragStart = (event: DragStartEvent) => {
     setActiveCardId(event.active.id as string);
@@ -83,6 +91,13 @@ export const KanbanBoard = ({
     });
   };
 
+  const handleEditCard = (cardId: string, title: string, details: string) => {
+    onBoardChange({
+      ...board,
+      cards: { ...board.cards, [cardId]: { id: cardId, title, details } },
+    });
+  };
+
   const handleDeleteCard = (columnId: string, cardId: string) => {
     onBoardChange({
       ...board,
@@ -100,7 +115,7 @@ export const KanbanBoard = ({
     });
   };
 
-  const activeCard = activeCardId ? cardsById[activeCardId] : null;
+  const activeCard = activeCardId ? board.cards[activeCardId] : null;
 
   return (
     <div className="relative overflow-hidden">
@@ -138,7 +153,14 @@ export const KanbanBoard = ({
             </div>
           </div>
           {saveError ? (
-            <p className="text-sm font-medium text-red-600">{saveError}</p>
+            <div role="alert" className="flex items-center gap-3 text-sm font-medium text-red-600">
+              <p>{saveError}</p>
+              {onRetrySave ? (
+                <button type="button" onClick={onRetrySave} className="underline">
+                  Retry
+                </button>
+              ) : null}
+            </div>
           ) : null}
           <div className="flex flex-wrap items-center gap-4">
             {board.columns.map((column) => (
@@ -161,7 +183,13 @@ export const KanbanBoard = ({
           onDragStart={handleDragStart}
           onDragEnd={handleDragEnd}
         >
-          <section className="grid gap-6 lg:grid-cols-5">
+          <section
+            inert={isLocked}
+            className={clsx(
+              "grid gap-6 transition-opacity lg:grid-cols-5",
+              isLocked && "opacity-60"
+            )}
+          >
             {board.columns.map((column) => (
               <KanbanColumn
                 key={column.id}
@@ -169,6 +197,7 @@ export const KanbanBoard = ({
                 cards={column.cardIds.map((cardId) => board.cards[cardId])}
                 onRename={handleRenameColumn}
                 onAddCard={handleAddCard}
+                onEditCard={handleEditCard}
                 onDeleteCard={handleDeleteCard}
               />
             ))}

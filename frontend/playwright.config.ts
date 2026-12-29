@@ -7,15 +7,21 @@ export default defineConfig({
     timeout: 10_000,
   },
   use: {
-    baseURL: "http://127.0.0.1:3000",
+    baseURL: "http://127.0.0.1:3100",
     trace: "retain-on-failure",
   },
+  // Runs the real app in a throwaway container. The database lives inside the
+  // container, so every run starts from the default board. No API key is passed.
   webServer: {
-    command: "npm run dev -- --hostname 127.0.0.1 --port 3000",
-    url: "http://127.0.0.1:3000",
-    reuseExistingServer: true,
-    timeout: 120_000,
+    command:
+      "docker build -t pm-mvp-e2e .. && (docker rm -f pm-mvp-e2e || true) && " +
+      "exec docker run --rm --name pm-mvp-e2e -p 127.0.0.1:3100:8000 pm-mvp-e2e",
+    url: "http://127.0.0.1:3100/api/health",
+    reuseExistingServer: false,
+    timeout: 300_000,
+    gracefulShutdown: { signal: "SIGTERM", timeout: 10_000 },
   },
+  workers: 1,
   projects: [
     {
       name: "chromium",

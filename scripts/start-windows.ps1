@@ -11,34 +11,33 @@ if (-not (Test-Path $dataDir)) {
     New-Item -ItemType Directory -Path $dataDir | Out-Null
 }
 
+docker build -t $imageName .
+if ($LASTEXITCODE -ne 0) { throw 'Docker build failed' }
+
 $existing = docker ps -a --format '{{.Names}}' | Where-Object { $_ -eq $containerName }
 if ($existing) {
     docker rm -f $containerName | Out-Null
 }
 
-docker build -t $imageName .
-
+$runArgs = @('--name', $containerName, '-p', '127.0.0.1:8000:8000', '-v', "${dataDir}:/app/data")
 if (Test-Path '.env') {
-    docker run -d --name $containerName -p 8000:8000 -v "${dataDir}:/app/data" --env-file .env $imageName | Out-Null
-} else {
-    docker run -d --name $containerName -p 8000:8000 -v "${dataDir}:/app/data" $imageName | Out-Null
+    $runArgs += @('--env-file', '.env')
 }
+docker run -d @runArgs $imageName | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'Docker container failed to start' }
 
-$ready = $false
 for ($i = 0; $i -lt 30; $i++) {
     try {
         $response = Invoke-WebRequest -Uri 'http://127.0.0.1:8000/api/health' -UseBasicParsing -TimeoutSec 2
         if ($response.StatusCode -eq 200) {
-            $ready = $true
-            break
+            Write-Output 'App is running at http://localhost:8000'
+            exit 0
         }
     } catch {
     }
     Start-Sleep -Seconds 1
 }
 
-if (-not $ready) {
-    Write-Output 'Container started but app readiness check did not pass yet.'
-}
-
-Write-Output 'App is running at http://localhost:8000'
+Write-Output 'App did not become ready. Recent logs:'
+docker logs --tail 20 $containerName
+exit 1

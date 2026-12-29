@@ -1,6 +1,8 @@
+import time
+
 from fastapi.testclient import TestClient
 
-from backend.app.main import app, SESSIONS
+from backend.app.main import SESSIONS, app
 
 
 client = TestClient(app)
@@ -55,3 +57,19 @@ def test_logout_invalidates_session() -> None:
     session_response = client.get("/api/session")
     assert session_response.status_code == 200
     assert session_response.json() == {"authenticated": False}
+
+
+def test_expired_session_is_rejected() -> None:
+    client.post("/api/login", json={"username": "user", "password": "password"})
+    session_id = next(iter(SESSIONS))
+    SESSIONS[session_id] = ("user", time.time() - 1)
+
+    assert client.get("/api/session").json() == {"authenticated": False}
+    assert SESSIONS == {}
+
+
+def test_login_removes_expired_sessions() -> None:
+    SESSIONS["old"] = ("user", time.time() - 1)
+    client.post("/api/login", json={"username": "user", "password": "password"})
+    assert "old" not in SESSIONS
+    assert len(SESSIONS) == 1

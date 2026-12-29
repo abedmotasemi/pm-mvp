@@ -2,28 +2,26 @@
 
 ## Scope
 
-The backend is a Python FastAPI service that will:
-- Serve the app entrypoint at /
-- Expose API routes under /api/*
-- Own auth/session behavior
-- Own persistence and database access
-- Own AI integrations via OpenAI
+The backend is a Python FastAPI service that:
+- Serves the exported frontend at /
+- Exposes API routes under /api/*
+- Owns sessions, persistence and AI calls
 
-## Current Step 2 status
+## Modules
 
-- FastAPI scaffold exists in backend/app/main.py
-- Root serves exported frontend static files when available
-- /api/health returns a basic health payload
-- Docker image runs this backend with uv-managed dependency installation
-- Cookie-based auth endpoints exist: /api/session, /api/login, /api/logout
-- DB-backed board endpoints exist: GET /api/board and PUT /api/board
-- SQLite schema auto-creates on startup and board is stored as one JSON blob per user
-- AI connectivity endpoint exists: GET /api/ai/connectivity (auth required)
-- AI model configured: openai/gpt-oss-120b via OPENAI_API_KEY
-- AI board-chat endpoint exists: POST /api/ai/board-chat (auth required)
-- Board-chat uses structured responses with operations (create/move/edit/delete) and atomic apply+persist
+- app/main.py: routes, request models and validation, in-memory sessions with an 8-hour expiry
+- app/storage.py: SQLite access; all board writes go through update_board, which is atomic and versioned
+- app/board_ops.py: applies AI operations (create/move/edit/delete) to a board
+- app/ai_client.py: chat completions with retries, and the strict response schema
 
-## Design expectations for later parts
+## Routes
+
+- /api/health, /api/session, /api/login, /api/logout
+- GET and PUT /api/board (PUT needs the current version, and returns 409 if it is stale)
+- GET /api/ai/connectivity (makes a real model call)
+- POST /api/ai/board-chat
+
+## Design expectations
 
 1. Keep handlers thin; place business logic in service modules.
 2. Keep persistence concerns separated in repository/data modules.

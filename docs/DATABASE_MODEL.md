@@ -54,7 +54,7 @@ CREATE INDEX IF NOT EXISTS idx_boards_user_id ON boards(user_id);
 - users.username is unique, so user lookup is deterministic.
 - boards.user_id is unique, enforcing exactly one board per user.
 - board_json stores full board document for simple read/write.
-- board_version supports future schema upgrades.
+- board_version detects stale saves.
 - created_at and updated_at help trace history and debugging.
 
 ## Board JSON contract (stored in boards.board_json)
@@ -94,14 +94,14 @@ Migration policy:
 
 - Keep a simple migration table if needed later.
 - For MVP, IF NOT EXISTS schema creation is sufficient.
-- If board_json shape changes, bump board_version and transform on read/write.
+- If the board_json shape changes, add a separate schema version; board_version counts saves.
 
-## Repository-level operations (planned for Part 6)
+## Repository-level operations
 
-- get_or_create_user(username) -> user_id
-- get_board_by_user(username) -> board JSON
-- upsert_board_by_user(username, board JSON) -> saved board JSON
-- seed_default_board_for_user(username) when board does not exist
+- get_or_create_board(username) -> board JSON plus version; creates the user and default board if missing
+- update_board(username, change, expected_version) -> saved board; reads, changes and writes in one transaction
+
+board_version increases with every save. PUT /api/board must send the version it was based on, and gets 409 if the board has changed since.
 
 ## Validation rules for board_json (Part 6)
 
@@ -109,7 +109,9 @@ Migration policy:
 - cards must be an object map.
 - each column requires id, title, cardIds.
 - each card requires id, title, details.
-- every id in cardIds must exist in cards map.
+- every card must be in exactly one column.
+- columns must be the five fixed columns, in order.
+- titles are limited to 200 characters (columns 100) and details to 5000.
 
 ## Test plan for Part 5 and Part 6 handoff
 
@@ -118,9 +120,3 @@ Migration policy:
 - One-board-per-user test: second board insert for same user rejected by unique constraint.
 - CRUD test: board read/write roundtrip preserves JSON content.
 - Missing board test: default board is created lazily and then returned.
-
-## Open decisions to confirm before Part 6
-
-1. Is /app/data/pm.sqlite3 as the in-container DB path approved?
-2. Should default board be created on first successful login, or lazily on first board read?
-3. Is board_version default 1 approved for future migration compatibility?

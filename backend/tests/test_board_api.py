@@ -1,3 +1,5 @@
+from collections.abc import Callable
+from copy import deepcopy
 from pathlib import Path
 
 import pytest
@@ -70,3 +72,60 @@ def test_put_board_rejects_invalid_card_references() -> None:
 
     response = client.put("/api/board", json=board)
     assert response.status_code == 422
+
+
+def _in_two_columns(board: dict) -> None:
+    board["columns"][1]["cardIds"].append("card-1")
+
+
+def _duplicate_in_column(board: dict) -> None:
+    board["columns"][0]["cardIds"].append("card-1")
+
+
+def _orphan_card(board: dict) -> None:
+    board["columns"][0]["cardIds"].remove("card-1")
+
+
+def _missing_column(board: dict) -> None:
+    board["cards"] = {}
+    board["columns"] = []
+
+
+def _duplicate_column_id(board: dict) -> None:
+    board["columns"][1]["id"] = "col-backlog"
+
+
+def _long_title(board: dict) -> None:
+    board["cards"]["card-1"]["title"] = "x" * 201
+
+
+@pytest.mark.parametrize(
+    "corrupt",
+    [
+        _in_two_columns,
+        _duplicate_in_column,
+        _orphan_card,
+        _missing_column,
+        _duplicate_column_id,
+        _long_title,
+    ],
+)
+def test_put_board_rejects_inconsistent_boards(corrupt: Callable[[dict], None]) -> None:
+    _login()
+    original = client.get("/api/board").json()
+    board = deepcopy(original)
+    corrupt(board)
+
+    assert client.put("/api/board", json=board).status_code == 422
+    assert client.get("/api/board").json() == original
+
+
+def test_put_board_rejects_stale_version() -> None:
+    _login()
+    board = client.get("/api/board").json()
+
+    first = client.put("/api/board", json=board)
+    assert first.json()["version"] == board["version"] + 1
+
+    assert client.put("/api/board", json=board).status_code == 409
+    assert client.put("/api/board", json=first.json()).status_code == 200

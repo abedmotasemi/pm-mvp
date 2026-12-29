@@ -1,7 +1,8 @@
 import json
 import os
 import sqlite3
-from copy import deepcopy
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 DB_PATH = Path(os.getenv("PM_DB_PATH", "/app/data/pm.sqlite3"))
@@ -95,17 +96,31 @@ def get_db_path() -> Path:
     return DB_PATH
 
 
-def _get_connection() -> sqlite3.Connection:
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+class BoardConflictError(Exception):
+    pass
+
+
+@contextmanager
+def _transaction() -> Iterator[sqlite3.Connection]:
+    """Run a write transaction: commit on success, roll back on error, always close."""
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON")
-    return conn
+    try:
+        conn.execute("PRAGMA foreign_keys = ON")
+        with conn:
+            conn.execute("BEGIN IMMEDIATE")
+            yield conn
+    finally:
+        conn.close()
 
 
 def init_db() -> None:
-    with _get_connection() as conn:
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(DB_PATH)
+    try:
         conn.executescript(SCHEMA_SQL)
+    finally:
+        conn.close()
 
 
 def reset_db_for_tests() -> None:
@@ -114,55 +129,45 @@ def reset_db_for_tests() -> None:
     init_db()
 
 
-def _get_or_create_user_id(conn: sqlite3.Connection, username: str) -> int:
-    row = conn.execute(
-        "SELECT id FROM users WHERE username = ?",
+def _load_board_row(conn: sqlite3.Connection, username: str) -> sqlite3.Row:
+    conn.execute("INSERT OR IGNORE INTO users (username) VALUES (?)", (username,))
+    conn.execute(
+        "INSERT OR IGNORE INTO boards (user_id, board_json) "
+        "SELECT id, ? FROM users WHERE username = ?",
+        (json.dumps(DEFAULT_BOARD), username),
+    )
+    return conn.execute(
+        "SELECT boards.id, board_json, board_version FROM boards "
+        "JOIN users ON users.id = boards.user_id WHERE username = ?",
         (username,),
     ).fetchone()
-    if row:
-        return int(row["id"])
-
-    cursor = conn.execute(
-        "INSERT INTO users (username) VALUES (?)",
-        (username,),
-    )
-    return int(cursor.lastrowid)
 
 
 def get_or_create_board(username: str) -> dict:
-    init_db()
-    with _get_connection() as conn:
-        user_id = _get_or_create_user_id(conn, username)
-        row = conn.execute(
-            "SELECT board_json FROM boards WHERE user_id = ?",
-            (user_id,),
-        ).fetchone()
+    with _transaction() as conn:
+        row = _load_board_row(conn, username)
+    return {**json.loads(row["board_json"]), "version": row["board_version"]}
 
-        if row:
-            return json.loads(row["board_json"])
 
-        board = deepcopy(DEFAULT_BOARD)
+def update_board(
+    username: str,
+    change: Callable[[dict], dict],
+    expected_version: int | None = None,
+) -> dict:
+    """Apply change to the current board atomically and return the saved board.
+
+    Raises BoardConflictError if expected_version is given and is not current.
+    """
+    with _transaction() as conn:
+        row = _load_board_row(conn, username)
+        if expected_version is not None and expected_version != row["board_version"]:
+            raise BoardConflictError("The board was changed elsewhere")
+
+        board = change(json.loads(row["board_json"]))
+        version = row["board_version"] + 1
         conn.execute(
-            "INSERT INTO boards (user_id, board_json) VALUES (?, ?)",
-            (user_id, json.dumps(board)),
+            "UPDATE boards SET board_json = ?, board_version = ?, "
+            "updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?",
+            (json.dumps(board), version, row["id"]),
         )
-        return board
-
-
-def upsert_board(username: str, board: dict) -> dict:
-    init_db()
-    with _get_connection() as conn:
-        user_id = _get_or_create_user_id(conn, username)
-        payload = json.dumps(board)
-        conn.execute(
-            """
-            INSERT INTO boards (user_id, board_json)
-            VALUES (?, ?)
-            ON CONFLICT(user_id)
-            DO UPDATE SET
-              board_json = excluded.board_json,
-              updated_at = (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
-            """,
-            (user_id, payload),
-        )
-    return board
+    return {**board, "version": version}

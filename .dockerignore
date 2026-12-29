@@ -5,3 +5,10 @@ frontend/.next
 frontend/test-results
 **/__pycache__
 **/*.pyc
+.env*
+.pytest_cache
+data
+docs
+backend/tests
+frontend/out
+frontend/tests

@@ -1,34 +1,45 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
-import { AIChatSidebar } from "@/components/AIChatSidebar";
+import { FormEvent, useCallback, useEffect, useState } from "react";
+import { AIChat } from "@/components/AIChat";
 import { KanbanBoard } from "@/components/KanbanBoard";
-import {
-  fetchBoard,
-  fetchSession,
-  loginRequest,
-  logoutRequest,
-  saveBoard,
-} from "@/lib/api";
-import { type BoardData } from "@/lib/kanban";
+import { ApiError, fetchSession, loginRequest, logoutRequest } from "@/lib/api";
+import { useBoard } from "@/lib/useBoard";
 
 export default function Home() {
   const [isLoading, setIsLoading] = useState(true);
-  const [isBoardLoading, setIsBoardLoading] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [board, setBoard] = useState<BoardData | null>(null);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [authError, setAuthError] = useState<string | null>(null);
-  const [boardError, setBoardError] = useState<string | null>(null);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
+
+  const handleSessionExpired = useCallback(() => {
+    setIsAuthenticated(false);
+    setAuthError("Your session has expired. Please sign in again.");
+  }, []);
+
+  const {
+    board,
+    loadError,
+    saveError,
+    isSaving,
+    isChatting,
+    load,
+    change,
+    save,
+    chat,
+    clear,
+  } = useBoard(handleSessionExpired);
 
   useEffect(() => {
     const loadSession = async () => {
       try {
-        const data = await fetchSession();
-        setIsAuthenticated(Boolean(data.authenticated));
+        const { authenticated } = await fetchSession();
+        setIsAuthenticated(authenticated);
+        if (authenticated) {
+          void load();
+        }
       } catch {
         setAuthError("Unable to reach the server. Please try again.");
       } finally {
@@ -37,29 +48,7 @@ export default function Home() {
     };
 
     void loadSession();
-  }, []);
-
-  useEffect(() => {
-    if (!isAuthenticated) {
-      setBoard(null);
-      return;
-    }
-
-    const loadBoard = async () => {
-      setIsBoardLoading(true);
-      setBoardError(null);
-      try {
-        const nextBoard = await fetchBoard();
-        setBoard(nextBoard);
-      } catch {
-        setBoardError("Unable to load board data. Please refresh.");
-      } finally {
-        setIsBoardLoading(false);
-      }
-    };
-
-    void loadBoard();
-  }, [isAuthenticated]);
+  }, [load]);
 
   const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -67,44 +56,34 @@ export default function Home() {
 
     try {
       await loginRequest(username, password);
-      setIsAuthenticated(true);
-      setUsername("");
-      setPassword("");
-    } catch {
-      setAuthError("Invalid credentials. Use user / password.");
+    } catch (error) {
+      setAuthError(
+        error instanceof ApiError && error.status === 401
+          ? "Invalid credentials. Use user / password."
+          : "Unable to sign in right now. Please try again."
+      );
+      return;
     }
+
+    clear();
+    setIsAuthenticated(true);
+    setUsername("");
+    setPassword("");
+    void load();
   };
 
   const handleLogout = async () => {
-    setAuthError(null);
-    setBoardError(null);
-    setSaveError(null);
+    setLogoutError(null);
+    await save();
     try {
       await logoutRequest();
-    } finally {
-      setIsAuthenticated(false);
-    }
-  };
-
-  const handleBoardChange = async (nextBoard: BoardData) => {
-    setBoard(nextBoard);
-    setSaveError(null);
-    setIsSaving(true);
-
-    try {
-      const savedBoard = await saveBoard(nextBoard);
-      setBoard(savedBoard);
     } catch {
-      setSaveError("Unable to save changes right now.");
-    } finally {
-      setIsSaving(false);
+      setLogoutError("Unable to log out. Please try again.");
+      return;
     }
-  };
-
-  const handleBoardUpdatedFromAI = (nextBoard: BoardData) => {
-    setBoard(nextBoard);
-    setSaveError(null);
-    setBoardError(null);
+    clear();
+    setAuthError(null);
+    setIsAuthenticated(false);
   };
 
   if (isLoading) {
@@ -153,7 +132,11 @@ export default function Home() {
               autoComplete="current-password"
             />
 
-            {authError ? <p className="text-sm text-red-600">{authError}</p> : null}
+            {authError ? (
+              <p role="alert" className="text-sm text-red-600">
+                {authError}
+              </p>
+            ) : null}
 
             <button
               type="submit"
@@ -170,7 +153,11 @@ export default function Home() {
   return (
     <div>
       <div className="mx-auto flex max-w-[1500px] justify-end px-6 pt-6">
-        {boardError ? <p className="mr-4 self-center text-sm text-red-600">{boardError}</p> : null}
+        {logoutError ? (
+          <p role="alert" className="mr-4 self-center text-sm text-red-600">
+            {logoutError}
+          </p>
+        ) : null}
         <button
           type="button"
           onClick={handleLogout}
@@ -179,17 +166,32 @@ export default function Home() {
           Log out
         </button>
       </div>
-      {isBoardLoading || !board ? (
+      {!board ? (
         <main className="mx-auto flex min-h-[50vh] max-w-3xl items-center justify-center px-6">
-          <p className="text-sm font-medium text-[var(--gray-text)]">Loading board...</p>
+          {loadError ? (
+            <div role="alert" className="text-center">
+              <p className="text-sm text-red-600">{loadError}</p>
+              <button
+                type="button"
+                onClick={() => void load()}
+                className="mt-3 rounded-xl border border-[var(--stroke)] bg-white px-4 py-2 text-sm font-semibold text-[var(--navy-dark)]"
+              >
+                Try again
+              </button>
+            </div>
+          ) : (
+            <p className="text-sm font-medium text-[var(--gray-text)]">Loading board...</p>
+          )}
         </main>
       ) : (
         <KanbanBoard
           board={board}
-          onBoardChange={handleBoardChange}
+          onBoardChange={change}
+          onRetrySave={() => void save()}
+          isLocked={isChatting}
           isSaving={isSaving}
           saveError={saveError}
-          topPanel={<AIChatSidebar onBoardUpdated={handleBoardUpdatedFromAI} />}
+          topPanel={<AIChat onSend={chat} />}
         />
       )}
     </div>

@@ -11,31 +11,31 @@ DATA_DIR="$ROOT_DIR/data"
 cd "$ROOT_DIR"
 mkdir -p "$DATA_DIR"
 
+docker build -t "$IMAGE_NAME" .
+
 if docker ps -a --format '{{.Names}}' | grep -Fxq "$CONTAINER_NAME"; then
   docker rm -f "$CONTAINER_NAME" >/dev/null
 fi
 
-docker build -t "$IMAGE_NAME" .
-
+args=(
+  --name "$CONTAINER_NAME"
+  --user "$(id -u):$(id -g)"
+  -p 127.0.0.1:8000:8000
+  -v "$DATA_DIR:/app/data"
+)
 if [[ -f .env ]]; then
-  docker run -d --name "$CONTAINER_NAME" -p 8000:8000 -v "$DATA_DIR:/app/data" --env-file .env "$IMAGE_NAME"
-else
-  docker run -d --name "$CONTAINER_NAME" -p 8000:8000 -v "$DATA_DIR:/app/data" "$IMAGE_NAME"
+  args+=(--env-file .env)
 fi
+docker run -d "${args[@]}" "$IMAGE_NAME" >/dev/null
 
-if command -v curl >/dev/null 2>&1; then
-  ready=0
-  for _ in {1..30}; do
-    if curl -fsS http://127.0.0.1:8000/api/health >/dev/null 2>&1; then
-      ready=1
-      break
-    fi
-    sleep 1
-  done
-
-  if [[ $ready -eq 0 ]]; then
-    echo "Container started but app readiness check did not pass yet."
+for _ in {1..30}; do
+  if curl -fsS http://127.0.0.1:8000/api/health >/dev/null 2>&1; then
+    echo "App is running at http://localhost:8000"
+    exit 0
   fi
-fi
+  sleep 1
+done
 
-echo "App is running at http://localhost:8000"
+echo "App did not become ready. Recent logs:" >&2
+docker logs --tail 20 "$CONTAINER_NAME" >&2
+exit 1

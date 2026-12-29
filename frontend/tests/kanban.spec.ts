@@ -28,6 +28,7 @@ test("moves a card between columns", async ({ page }) => {
   await signIn(page);
   const card = page.getByTestId("card-card-1");
   const targetColumn = page.getByTestId("column-col-review");
+  await card.scrollIntoViewIfNeeded();
   const cardBox = await card.boundingBox();
   const columnBox = await targetColumn.boundingBox();
   if (!cardBox || !columnBox) {
@@ -52,4 +53,57 @@ test("logs out back to sign in screen", async ({ page }) => {
   await signIn(page);
   await page.getByRole("button", { name: /log out/i }).click();
   await expect(page.getByRole("heading", { name: /sign in/i })).toBeVisible();
+});
+
+test("requires signing in", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: /sign in/i })).toBeVisible();
+  await expect(page.locator('[data-testid^="column-"]')).toHaveCount(0);
+  expect((await page.request.get("/api/board")).status()).toBe(401);
+});
+
+test("keeps an edited card and column title after a reload", async ({ page }) => {
+  await signIn(page);
+  await page.getByRole("button", { name: "Edit Close onboarding sprint" }).click();
+  await page.getByLabel("Edit title").fill("Edited in browser");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+
+  const title = page.getByTestId("column-col-done").getByLabel("Column title");
+  await title.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" and dusted", { delay: 50 });
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Saving changes...")).toHaveCount(0);
+
+  await page.reload();
+  await expect(page.getByText("Edited in browser")).toBeVisible();
+  await expect(title).toHaveValue("Done and dusted");
+});
+
+test("moves a card with the keyboard", async ({ page }) => {
+  await signIn(page);
+  await page.getByRole("button", { name: "Move Prototype analytics view" }).focus();
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(200);
+  await page.keyboard.press("ArrowRight");
+  await page.waitForTimeout(300);
+  await page.keyboard.press("Space");
+  await expect(
+    page.getByTestId("column-col-progress").getByTestId("card-card-3")
+  ).toBeVisible();
+});
+
+test("shows board changes from the AI chat", async ({ page }) => {
+  await signIn(page);
+  await page.route("**/api/ai/board-chat", async (route) => {
+    const board = await (await page.request.get("/api/board")).json();
+    board.cards["card-2"].title = "Renamed by AI";
+    await route.fulfill({
+      json: { assistant_message: "Renamed the card.", operations: [], board },
+    });
+  });
+  await page.getByLabel("Message to the AI assistant").fill("Rename card-2");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByText("Renamed the card.")).toBeVisible();
+  await expect(page.getByText("Renamed by AI")).toBeVisible();
 });

@@ -16,6 +16,15 @@ export type BoardChatResponse = {
 	board: BoardData;
 };
 
+export class ApiError extends Error {
+	constructor(
+		message: string,
+		readonly status: number
+	) {
+		super(message);
+	}
+}
+
 const withCreds: RequestInit = {
 	credentials: "include",
 };
@@ -32,11 +41,10 @@ const parseResponse = async <T>(response: Response): Promise<T> => {
 			detail = "";
 		}
 
-		if (detail) {
-			throw new Error(detail);
-		}
-
-		throw new Error(`Request failed with status ${response.status}`);
+		throw new ApiError(
+			detail || `Request failed with status ${response.status}`,
+			response.status
+		);
 	}
 	return (await response.json()) as T;
 };

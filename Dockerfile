@@ -24,6 +24,9 @@ RUN uv pip install --system --no-cache -r /app/backend/requirements.txt
 COPY backend /app/backend
 COPY --from=frontend-builder /app/frontend/out /app/frontend_static
 
+RUN useradd --uid 1000 app && mkdir -p /app/data && chown app /app/data
+USER app
+
 EXPOSE 8000
 
 CMD ["uvicorn", "backend.app.main:app", "--host", "0.0.0.0", "--port", "8000"]

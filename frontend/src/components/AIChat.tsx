@@ -1,17 +1,13 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import {
-	requestBoardChat,
-	type BoardChatHistoryMessage,
-} from "@/lib/api";
-import type { BoardData } from "@/lib/kanban";
+import { FormEvent, useEffect, useRef, useState } from "react";
+import type { BoardChatHistoryMessage } from "@/lib/api";
 
-type AIChatSidebarProps = {
-	onBoardUpdated: (board: BoardData) => void;
+type AIChatProps = {
+	onSend: (question: string, history: BoardChatHistoryMessage[]) => Promise<string>;
 };
 
-export const AIChatSidebar = ({ onBoardUpdated }: AIChatSidebarProps) => {
+export const AIChat = ({ onSend }: AIChatProps) => {
 	const [messages, setMessages] = useState<BoardChatHistoryMessage[]>([]);
 	const [question, setQuestion] = useState("");
 	const [isSending, setIsSending] = useState(false);
@@ -24,8 +20,6 @@ export const AIChatSidebar = ({ onBoardUpdated }: AIChatSidebarProps) => {
 			messagesRef.current.scrollTop = messagesRef.current.scrollHeight;
 		}
 	}, [messages]);
-
-	const hasMessages = useMemo(() => messages.length > 0, [messages]);
 
 	const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
@@ -43,12 +37,11 @@ export const AIChatSidebar = ({ onBoardUpdated }: AIChatSidebarProps) => {
 		setIsSending(true);
 
 		try {
-			const response = await requestBoardChat(trimmed, history);
+			const reply = await onSend(trimmed, history);
 			setMessages((prev) => [
 				...prev,
-				{ role: "assistant", content: response.assistant_message },
+				{ role: "assistant", content: reply },
 			]);
-			onBoardUpdated(response.board);
 		} catch (error) {
 			if (error instanceof Error && error.message.trim()) {
 				setError(error.message);
@@ -72,9 +65,12 @@ export const AIChatSidebar = ({ onBoardUpdated }: AIChatSidebarProps) => {
 			<div
 				ref={messagesRef}
 				className="h-[180px] overflow-y-auto px-4 py-4"
+				role="log"
+				aria-live="polite"
+				aria-label="Chat messages"
 				data-testid="ai-chat-messages"
 			>
-				{hasMessages ? (
+				{messages.length > 0 ? (
 					<div className="space-y-3">
 						{messages.map((message, index) => (
 							<div
@@ -99,11 +95,13 @@ export const AIChatSidebar = ({ onBoardUpdated }: AIChatSidebarProps) => {
 				<textarea
 					value={question}
 					onChange={(event) => setQuestion(event.target.value)}
+					aria-label="Message to the AI assistant"
+					maxLength={4000}
 					placeholder="Try: Move card-1 to Review"
 					rows={3}
 					className="w-full resize-none rounded-2xl border border-[var(--stroke)] px-3 py-2 text-sm outline-none ring-[var(--primary-blue)]/30 transition focus:ring-4"
 				/>
-				{error ? <p className="mt-2 text-xs text-red-600">{error}</p> : null}
+				{error ? <p role="alert" className="mt-2 text-xs text-red-600">{error}</p> : null}
 				<button
 					type="submit"
 					disabled={isSending}

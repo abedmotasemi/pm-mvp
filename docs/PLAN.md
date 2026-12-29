@@ -61,7 +61,7 @@ Additional implementation decisions now in effect:
 
 ### Tests
 - [x] Frontend unit tests pass
-- [ ] Frontend integration/e2e tests pass in containerized flow
+- [x] Frontend integration/e2e tests pass in containerized flow
 - [x] Route smoke tests for / and static asset paths
 
 ### Success criteria
@@ -79,7 +79,7 @@ Additional implementation decisions now in effect:
 ### Tests
 - [x] Unit tests for auth validation and session creation/invalidations
 - [x] Integration tests for login success/failure/logout flow
-- [ ] E2E tests for redirect/gating behavior
+- [x] E2E tests for redirect/gating behavior
 
 ### Success criteria
 - [x] Unauthenticated user cannot access board content
@@ -130,8 +130,8 @@ Reference: docs/DATABASE_MODEL.md
 
 ### Tests
 - [x] Frontend unit tests for API client/state behavior
-- [ ] Integration tests with mocked API failures
-- [ ] E2E tests for persistence across reloads
+- [x] Integration tests with mocked API failures
+- [x] E2E tests for persistence across reloads
 
 ### Success criteria
 - [x] Board changes remain after refresh and container restart
@@ -140,20 +140,19 @@ Reference: docs/DATABASE_MODEL.md
 
 ### Checklist
 - [x] Add backend OpenAI client wrapper using OPENAI_API_KEY
-- [x] Configure model as openai/gpt-oss-120b
+- [x] Configure model (default gpt-4.1-mini)
 - [x] Add simple connectivity endpoint or internal test path
 - [x] Add retry/timeout handling suitable for MVP
 
 ### Tests
-- [ ] Connectivity test prompt "2+2" returns expected model response path
+- [x] Connectivity test prompt "2+2" returns expected model response path
 - [x] Error path tests for missing/invalid API key
 
 Current runtime note:
-- Local connectivity endpoint works, but live upstream call currently returns HTTP 400 "invalid model ID" for default model openai/gpt-oss-120b with the present key/provider.
-- Model can be overridden with OPENAI_MODEL if needed, while default remains openai/gpt-oss-120b.
+- The app uses the OpenAI API with gpt-4.1-mini by default. Override with OPENAI_MODEL and OPENAI_BASE_URL.
 
 ### Success criteria
-- [ ] Backend can perform successful OpenAI call in local Docker environment
+- [x] Backend can perform successful OpenAI call in local Docker environment
 
 ## Part 9: Structured board-update AI contract
 
@@ -172,12 +171,12 @@ Current runtime note:
 - [x] Multi-operation transaction tests (all-or-nothing behavior)
 
 ### Success criteria
-- [ ] AI responses can safely update one or more cards with predictable behavior
+- [x] AI responses can safely update one or more cards with predictable behavior
 
-## Part 10: Sidebar AI chat UX
+## Part 10: AI chat UX
 
 ### Checklist
-- [x] Add sidebar chat panel to frontend
+- [x] Add chat panel to frontend (above the board)
 - [x] Render chat history and submit user prompts
 - [x] Display assistant response text
 - [x] Apply any returned operations and refresh board UI automatically
@@ -185,15 +184,15 @@ Current runtime note:
 
 ### Tests
 - [x] Component tests for chat input/output behavior
-- [ ] Integration tests for board refresh after AI operations
-- [ ] E2E test covering full chat to board-update flow
+- [x] Integration tests for board refresh after AI operations
+- [x] E2E test covering full chat to board-update flow
 
 ### Success criteria
 - [x] User can chat with AI and see board updates reflected immediately
 
 ## Global done definition
 
-- [ ] All tests (unit, integration, e2e) pass locally
-- [ ] Docker start/stop scripts work on Mac/Linux/Windows
-- [ ] README/docs updated minimally and accurately
-- [ ] No unresolved conflicts between AGENTS.md files and docs
+- [x] All tests (unit, integration, e2e) pass locally
+- [ ] Docker start/stop scripts work on Mac/Linux/Windows (Mac verified; Linux and Windows not yet run on those systems)
+- [x] README/docs updated minimally and accurately
+- [x] No unresolved conflicts between AGENTS.md files and docs

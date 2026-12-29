@@ -32,8 +32,35 @@ describe("KanbanBoard", () => {
     const column = getFirstColumn();
     const input = within(column).getByLabelText("Column title");
     await userEvent.clear(input);
-    await userEvent.type(input, "New Name");
-    expect(input).toHaveValue("New Name");
+    await userEvent.type(input, "New Name{Enter}");
+    expect(within(column).getByLabelText("Column title")).toHaveValue("New Name");
+  });
+
+  it("restores a blank column title", async () => {
+    renderBoard();
+    const input = within(getFirstColumn()).getByLabelText("Column title");
+    await userEvent.clear(input);
+    await userEvent.tab();
+    expect(input).toHaveValue("Backlog");
+  });
+
+  it("edits a card", async () => {
+    renderBoard();
+    const card = screen.getByTestId("card-card-1");
+    await userEvent.click(within(card).getByRole("button", { name: /^edit/i }));
+    const title = within(card).getByLabelText("Edit title");
+    await userEvent.clear(title);
+    await userEvent.type(title, "Edited title");
+    await userEvent.click(within(card).getByRole("button", { name: "Save" }));
+    expect(within(card).getByText("Edited title")).toBeInTheDocument();
+    expect(within(card).getByText(/quarterly themes/i)).toBeInTheDocument();
+  });
+
+  it("keeps a card when removal is not confirmed", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderBoard();
+    await userEvent.click(screen.getByRole("button", { name: /delete align roadmap/i }));
+    expect(screen.getByTestId("card-card-1")).toBeInTheDocument();
   });
 
   it("adds and removes a card", async () => {
@@ -56,6 +83,7 @@ describe("KanbanBoard", () => {
     const deleteButton = within(column).getByRole("button", {
       name: /delete new card/i,
     });
+    vi.spyOn(window, "confirm").mockReturnValue(true);
     await userEvent.click(deleteButton);
 
     expect(within(column).queryByText("New card")).not.toBeInTheDocument();

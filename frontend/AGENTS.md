@@ -16,20 +16,27 @@ A Next.js App Router frontend in TypeScript, exported as static files and served
 
 ## Entry points
 
-- src/app/page.tsx handles sign-in and composes the page
-- src/lib/useBoard.ts owns board state: loading, ordered saving, chat, and 401/409 handling
+- src/app/page.tsx handles the session and shows the view for the current URL hash
+- src/lib/useRoute.ts parses and builds the hash URLs
+- src/lib/useBoard.ts owns board state: loading, ordered saving, refreshing, chat and conflicts
+- src/lib/useRemote.ts and useAction.ts load data and run requests for the other views
 - src/lib/api.ts contains all fetches; failures throw ApiError with the HTTP status
-- src/lib/kanban.ts contains the data model, sample data for tests, and move logic
-- src/components/KanbanBoard.tsx owns drag/drop orchestration
+- src/lib/merge.ts combines edits that two people made at once; report.ts has the report and CSV
+- src/lib/kanban.ts contains the data model, filters and move logic
+- src/components/ui.tsx has the shared buttons, fields, panels and modal
+- src/components/BoardView.tsx composes the board page; KanbanBoard.tsx owns drag/drop
 
 ## Existing behavior
 
-- Users must sign in with user/password to see the board, and can log out
+- Users create an account or sign in; administrators also see the Users page
+- Boards can be created, shared, archived, restored and deleted
 - Five fixed columns, each renameable (saved on Enter or when leaving the field)
-- Cards can be created, edited, removed (with confirmation), and moved by mouse or keyboard
+- Cards can be created, edited in a dialog, removed (with confirmation), and moved by mouse or keyboard
+- Filters only hide cards; they never change the board
+- Viewers and archived boards are read only
 - Edits show immediately and are saved one request at a time
 - The AI chat panel sits above the board; the board is locked while a reply is pending
-- An expired session returns to sign-in; a stale save reloads the latest board
+- An expired session returns to sign-in; a stale save is merged with the latest board
 
 ## Visual direction
 
@@ -39,6 +46,7 @@ Preserve established structure and style when adding features.
 ## Testing commands
 
 - npm run test:unit
+- npm run test:coverage (fails below the thresholds in vitest.config.ts)
 - npm run test:e2e (needs Docker; builds and runs the app in a throwaway container)
 - npm run test:all
 

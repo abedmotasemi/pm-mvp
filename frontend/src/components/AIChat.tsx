@@ -97,7 +97,7 @@ export const AIChat = ({ onSend }: AIChatProps) => {
 					onChange={(event) => setQuestion(event.target.value)}
 					aria-label="Message to the AI assistant"
 					maxLength={4000}
-					placeholder="Try: Move card-1 to Review"
+					placeholder="Try: Add a high priority card to Backlog, due Friday"
 					rows={3}
 					className="w-full resize-none rounded-2xl border border-[var(--stroke)] px-3 py-2 text-sm outline-none ring-[var(--primary-blue)]/30 transition focus:ring-4"
 				/>

@@ -1,21 +1,26 @@
-# The Project Management MVP web app
+# The Project Management web app
 
 ## Business Requirements
 
 This project is building a Project Management App. Key features:
-- A user can sign in
-- When signed in, the user sees a Kanban board representing their project
+- A user can create an account, sign in, and change their name and password
+- An administrator can add users, deactivate them, reset passwords and grant administrator access
+- A user can have multiple Kanban boards, and can rename, copy, archive and delete them
+- A board can be shared with other users as editors or viewers, and its ownership transferred
 - The Kanban board has fixed columns that can be renamed
 - The cards on the Kanban board can be moved with drag and drop, and edited
+- Cards have a priority, due date, labels, assignee, checklist and comments
+- Cards with a due date are shown on a calendar
+- Cards can be filtered on a board and searched across boards, and "My work" lists the cards assigned to the user
+- Each board has an activity log, and a report that can be downloaded as CSV
+- Edits that two people make at the same time are merged
 - There is an AI chat feature in a panel above the board; the AI is able to create / edit / move one or more cards
 
 ## Limitations
 
-For the MVP, there will only be a user sign in (hardcoded to 'user' and 'password') but the database will support multiple users for future.
+This runs locally (in a docker container), so there is no HTTPS or email. Anyone who can reach it can register, unless `PM_ALLOW_REGISTRATION=false` is set in .env.
 
-For the MVP, there will only be 1 Kanban board per signed in user.
-
-For the MVP, this will run locally (in a docker container)
+The first administrator is 'user' with the password 'password'. Change it on the Account page.
 
 ## Technical Decisions
 
@@ -30,7 +35,7 @@ For the MVP, this will run locally (in a docker container)
 
 ## Status
 
-All parts of docs/PLAN.md are built: the frontend, backend, persistence and AI chat run together in one Docker container.
+The MVP (parts 1-10 of docs/PLAN.md) and part 11, which adds accounts, multiple shared boards and richer cards, are built.
 
 ## Color Scheme
 

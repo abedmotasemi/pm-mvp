@@ -12,3 +12,5 @@ docs
 backend/tests
 frontend/out
 frontend/tests
+frontend/coverage
+**/.claude

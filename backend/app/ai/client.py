@@ -1,6 +1,7 @@
 import json
 import os
 import time
+from datetime import date
 from typing import Any
 
 import httpx
@@ -14,8 +15,11 @@ SYSTEM_MESSAGE = (
     "does not use to null. Fields per operation: "
     "create: column_id, card (with a new unique id), optional target_index. "
     "move: card_id, target_column_id, optional target_index. "
-    "edit: card_id, plus title and/or details (null leaves a field unchanged). "
+    "edit: card_id, plus the fields to change (null leaves a field unchanged; an empty "
+    "string clears due_date or assignee, and an empty list clears labels). "
     "delete: card_id. "
+    "Dates are YYYY-MM-DD; work out relative dates from today. "
+    "An assignee must be the username of one of the members. "
     "Always use ids from the board, and briefly tell the user what you did in assistant_message."
 )
 
@@ -32,6 +36,13 @@ def _strict_object(properties: dict[str, Any], *, nullable: bool = False) -> dic
 
 _NULLABLE_STRING = {"type": ["string", "null"]}
 
+_OPTIONAL_CARD_FIELDS = {
+    "priority": {"type": ["string", "null"], "enum": ["none", "low", "medium", "high", None]},
+    "due_date": _NULLABLE_STRING,
+    "labels": {"type": ["array", "null"], "items": {"type": "string"}},
+    "assignee": _NULLABLE_STRING,
+}
+
 RESPONSE_SCHEMA = _strict_object(
     {
         "assistant_message": {"type": "string"},
@@ -46,6 +57,7 @@ RESPONSE_SCHEMA = _strict_object(
                             "id": {"type": "string"},
                             "title": {"type": "string"},
                             "details": {"type": "string"},
+                            **_OPTIONAL_CARD_FIELDS,
                         },
                         nullable=True,
                     ),
@@ -54,6 +66,7 @@ RESPONSE_SCHEMA = _strict_object(
                     "target_index": {"type": ["integer", "null"]},
                     "title": _NULLABLE_STRING,
                     "details": _NULLABLE_STRING,
+                    **_OPTIONAL_CARD_FIELDS,
                 }
             ),
         },
@@ -110,6 +123,8 @@ class OpenAIClient:
         history: list[dict[str, str]],
     ) -> dict[str, Any]:
         prompt = {
+            "today": date.today().isoformat(),
+            "members": board["members"],
             "board": {"columns": board["columns"], "cards": board["cards"]},
             "question": question,
         }

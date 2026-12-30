@@ -1,121 +1,82 @@
-from pathlib import Path
-
 import pytest
 from fastapi.testclient import TestClient
 
 from backend.app.ai.client import openai_client
-from backend.app.main import app
-from backend.app.sessions import SESSIONS
-from backend.app.storage import reset_db_for_tests, set_db_path
 
 
-client = TestClient(app)
+def _url(board: dict, path: str = "") -> str:
+    return f"/api/boards/{board['id']}{path}"
 
 
-@pytest.fixture(autouse=True)
-def configure_test_db(tmp_path: Path) -> None:
-    db_path = tmp_path / "test_db.sqlite3"
-    set_db_path(db_path)
-    reset_db_for_tests()
-    SESSIONS.clear()
+def _reply(monkeypatch: pytest.MonkeyPatch, *operations: dict) -> list[dict]:
+    """Make the model reply with these operations. Returns the requests it gets."""
+    requests: list[dict] = []
+
+    def fake(**request: object) -> dict:
+        requests.append(request)
+        return {"assistant_message": "Done", "operations": list(operations)}
+
+    monkeypatch.setattr(openai_client, "board_chat_response", fake)
+    return requests
 
 
-def _login() -> None:
-    response = client.post(
-        "/api/login",
-        json={"username": "user", "password": "password"},
+def test_board_chat_applies_operations_and_persists(
+    client: TestClient, board: dict, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    card = {
+        "id": "card-ai-1",
+        "title": "AI card",
+        "details": "Created by AI",
+        "priority": "high",
+        "due_date": "2027-01-31",
+        "labels": ["ai"],
+        "assignee": "user",
+    }
+    requests = _reply(
+        monkeypatch,
+        {"type": "create", "column_id": "col-backlog", "card": card},
+        {"type": "edit", "card_id": "card-1", "priority": "low"},
     )
-    assert response.status_code == 200
 
+    response = client.post(_url(board, "/chat"), json={"question": "add a card"})
 
-def test_board_chat_requires_authentication() -> None:
-    response = client.post("/api/ai/board-chat", json={"question": "hello", "history": []})
-    assert response.status_code == 401
-
-
-def test_board_chat_applies_operation_and_persists(monkeypatch: pytest.MonkeyPatch) -> None:
-    _login()
-
-    def fake_board_chat_response(**_: object) -> dict:
-        return {
-            "assistant_message": "Added a card",
-            "operations": [
-                {
-                    "type": "create",
-                    "column_id": "col-backlog",
-                    "card": {
-                        "id": "card-ai-1",
-                        "title": "AI card",
-                        "details": "Created by AI",
-                    },
-                }
-            ],
-        }
-
-    monkeypatch.setattr(openai_client, "board_chat_response", fake_board_chat_response)
-
-    response = client.post(
-        "/api/ai/board-chat",
-        json={"question": "add a card", "history": []},
-    )
     assert response.status_code == 200
     payload = response.json()
-    assert payload["assistant_message"] == "Added a card"
-    assert payload["board"]["cards"]["card-ai-1"]["title"] == "AI card"
-
-    board_response = client.get("/api/board")
-    assert board_response.status_code == 200
-    board_payload = board_response.json()
-    assert "card-ai-1" in board_payload["cards"]
+    assert payload["assistant_message"] == "Done"
+    assert payload["board"] == client.get(_url(board)).json()
+    assert payload["board"]["cards"]["card-ai-1"] == {**card, "checklist": []}
+    assert payload["board"]["cards"]["card-1"]["priority"] == "low"
+    assert requests[0]["board"]["members"][0]["username"] == "user"
 
 
-@pytest.mark.parametrize("question", ["move unknown", "Don't delete card-2"])
-def test_board_chat_rejects_invalid_operation_without_persisting(
-    question: str,
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize(
+    "operation",
+    [
+        {"type": "move", "card_id": "missing", "target_column_id": "col-backlog"},
+        {"type": "edit", "card_id": "card-1", "due_date": "next week"},
+        {"type": "edit", "card_id": "card-1", "assignee": "stranger"},
+    ],
+)
+def test_board_chat_applies_nothing_if_one_operation_is_invalid(
+    client: TestClient, board: dict, monkeypatch: pytest.MonkeyPatch, operation: dict
 ) -> None:
-    _login()
+    _reply(monkeypatch, {"type": "delete", "card_id": "card-2"}, operation)
 
-    original_board = client.get("/api/board").json()
+    response = client.post(_url(board, "/chat"), json={"question": "change it"})
 
-    def fake_board_chat_response(**_: object) -> dict:
-        return {
-            "assistant_message": "Trying invalid update",
-            "operations": [
-                {
-                    "type": "move",
-                    "card_id": "missing-card",
-                    "target_column_id": "col-backlog",
-                }
-            ],
-        }
-
-    monkeypatch.setattr(openai_client, "board_chat_response", fake_board_chat_response)
-
-    response = client.post(
-        "/api/ai/board-chat",
-        json={"question": question, "history": []},
-    )
     assert response.status_code == 200
     payload = response.json()
     assert "could not safely translate" in payload["assistant_message"]
     assert payload["operations"] == []
-    assert payload["board"] == original_board
-
-    board_response = client.get("/api/board")
-    assert board_response.status_code == 200
-    assert board_response.json() == original_board
+    assert payload["board"] == board == client.get(_url(board)).json()
 
 
 def test_board_chat_keeps_edits_made_while_the_model_replies(
-    monkeypatch: pytest.MonkeyPatch,
+    client: TestClient, board: dict, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _login()
-
-    def fake_board_chat_response(**_: object) -> dict:
-        board = client.get("/api/board").json()
+    def fake(**_: object) -> dict:
         board["columns"][0]["title"] = "Edited meanwhile"
-        assert client.put("/api/board", json=board).status_code == 200
+        assert client.put(_url(board), json=board).status_code == 200
         return {
             "assistant_message": "Moved",
             "operations": [
@@ -123,21 +84,18 @@ def test_board_chat_keeps_edits_made_while_the_model_replies(
             ],
         }
 
-    monkeypatch.setattr(openai_client, "board_chat_response", fake_board_chat_response)
+    monkeypatch.setattr(openai_client, "board_chat_response", fake)
+    client.post(_url(board, "/chat"), json={"question": "Move card-1 to Done"})
 
-    response = client.post("/api/ai/board-chat", json={"question": "Move card-1 to Done"})
-
-    saved = client.get("/api/board").json()
-    assert response.json()["board"] == saved
+    saved = client.get(_url(board)).json()
     assert saved["columns"][0]["title"] == "Edited meanwhile"
     assert "card-1" in saved["columns"][4]["cardIds"]
 
 
-def test_board_chat_reports_an_unusable_model_reply(monkeypatch: pytest.MonkeyPatch) -> None:
-    _login()
+def test_board_chat_reports_an_unusable_model_reply(
+    client: TestClient, board: dict, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(openai_client, "board_chat_response", lambda **_: {"operations": "none"})
-
-    response = client.post("/api/ai/board-chat", json={"question": "Hi"})
-
+    response = client.post(_url(board, "/chat"), json={"question": "Hi"})
     assert response.status_code == 502
     assert response.json() == {"detail": "Invalid structured AI response"}

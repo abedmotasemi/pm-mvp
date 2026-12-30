@@ -1,5 +1,9 @@
 from copy import deepcopy
 
+from backend.app.board_content import with_card_defaults
+
+EDITABLE_FIELDS = ["title", "details", "priority", "due_date", "labels", "assignee"]
+
 
 class BoardOperationError(Exception):
     pass
@@ -23,6 +27,14 @@ def apply_operations(board: dict, operations: list[dict]) -> dict:
             raise BoardOperationError(f"Unsupported operation type: {operation_type}")
 
     return next_board
+
+
+def _set_fields(card: dict, source: dict) -> None:
+    """Copy the fields that source sets. An empty due date or assignee clears it."""
+    for field in EDITABLE_FIELDS:
+        value = source.get(field)
+        if value is not None:
+            card[field] = None if value == "" and field in ("due_date", "assignee") else value
 
 
 def _get_column(board: dict, column_id: str) -> dict:
@@ -60,11 +72,9 @@ def _apply_create(board: dict, operation: dict) -> None:
         raise BoardOperationError("Create operation requires card.details")
 
     target_column = _get_column(board, column_id)
-    board["cards"][card_id] = {
-        "id": card_id,
-        "title": title,
-        "details": details,
-    }
+    new_card = with_card_defaults({"id": card_id})
+    _set_fields(new_card, card)
+    board["cards"][card_id] = new_card
 
     target_index = operation.get("target_index")
     if isinstance(target_index, int) and 0 <= target_index <= len(target_column["cardIds"]):
@@ -100,21 +110,14 @@ def _apply_edit(board: dict, operation: dict) -> None:
     if not isinstance(card_id, str) or card_id not in board["cards"]:
         raise BoardOperationError(f"Card not found: {card_id}")
 
+    if all(operation.get(field) is None for field in EDITABLE_FIELDS):
+        raise BoardOperationError("Edit operation requires a field to change")
+
     title = operation.get("title")
-    details = operation.get("details")
+    if title is not None and (not isinstance(title, str) or not title.strip()):
+        raise BoardOperationError("Edit operation title must be a non-empty string")
 
-    if title is None and details is None:
-        raise BoardOperationError("Edit operation requires title or details")
-
-    if title is not None:
-        if not isinstance(title, str) or not title.strip():
-            raise BoardOperationError("Edit operation title must be a non-empty string")
-        board["cards"][card_id]["title"] = title
-
-    if details is not None:
-        if not isinstance(details, str):
-            raise BoardOperationError("Edit operation details must be a string")
-        board["cards"][card_id]["details"] = details
+    _set_fields(board["cards"][card_id], operation)
 
 
 def _apply_delete(board: dict, operation: dict) -> None:

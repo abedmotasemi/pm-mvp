@@ -2,3 +2,4 @@
 pytest==9.2.0
 # Used by the FastAPI test client
 httpx2==2.18.4
+pytest-cov==7.1.0

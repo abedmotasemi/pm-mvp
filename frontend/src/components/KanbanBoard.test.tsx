@@ -1,91 +1,73 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { KanbanBoard } from "@/components/KanbanBoard";
-import { initialData } from "@/lib/kanban";
+import { NO_FILTER } from "@/lib/kanban";
+import { board as initialBoard } from "@/test/fixtures";
 
-const renderBoard = () => {
-  let boardState = structuredClone(initialData);
-  const onBoardChange = (nextBoard: typeof initialData) => {
-    boardState = nextBoard;
-    rerender(
-      <KanbanBoard board={boardState} onBoardChange={onBoardChange} />
-    );
-  };
+const onOpenCard = vi.fn();
 
-  const { rerender } = render(
-    <KanbanBoard board={boardState} onBoardChange={onBoardChange} />
+const Board = (props: Partial<Parameters<typeof KanbanBoard>[0]>) => {
+  const [board, setBoard] = useState(initialBoard);
+  return (
+    <KanbanBoard board={board} onBoardChange={setBoard} onOpenCard={onOpenCard} {...props} />
   );
-
-  return { rerender };
 };
 
-const getFirstColumn = () => screen.getAllByTestId(/column-/i)[0];
+const columns = () => screen.getAllByTestId(/^column-/);
 
 describe("KanbanBoard", () => {
   it("renders five columns", () => {
-    renderBoard();
-    expect(screen.getAllByTestId(/column-/i)).toHaveLength(5);
+    render(<Board />);
+    expect(columns()).toHaveLength(5);
   });
 
-  it("renames a column", async () => {
-    renderBoard();
-    const column = getFirstColumn();
-    const input = within(column).getByLabelText("Column title");
-    await userEvent.clear(input);
-    await userEvent.type(input, "New Name{Enter}");
-    expect(within(column).getByLabelText("Column title")).toHaveValue("New Name");
-  });
-
-  it("restores a blank column title", async () => {
-    renderBoard();
-    const input = within(getFirstColumn()).getByLabelText("Column title");
-    await userEvent.clear(input);
+  it("renames a column, and restores a blank title", async () => {
+    render(<Board />);
+    const title = () => within(columns()[0]).getByLabelText("Column title");
+    await userEvent.clear(title());
+    await userEvent.type(title(), "New Name{Enter}");
+    expect(title()).toHaveValue("New Name");
+    await userEvent.clear(title());
     await userEvent.tab();
-    expect(input).toHaveValue("Backlog");
+    expect(title()).toHaveValue("New Name");
   });
 
-  it("edits a card", async () => {
-    renderBoard();
-    const card = screen.getByTestId("card-card-1");
-    await userEvent.click(within(card).getByRole("button", { name: /^edit/i }));
-    const title = within(card).getByLabelText("Edit title");
-    await userEvent.clear(title);
-    await userEvent.type(title, "Edited title");
-    await userEvent.click(within(card).getByRole("button", { name: "Save" }));
-    expect(within(card).getByText("Edited title")).toBeInTheDocument();
-    expect(within(card).getByText(/quarterly themes/i)).toBeInTheDocument();
+  it("opens a card", async () => {
+    render(<Board />);
+    await userEvent.click(screen.getByRole("button", { name: /edit align roadmap/i }));
+    expect(onOpenCard).toHaveBeenCalledWith("card-1");
   });
 
-  it("keeps a card when removal is not confirmed", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(false);
-    renderBoard();
-    await userEvent.click(screen.getByRole("button", { name: /delete align roadmap/i }));
-    expect(screen.getByTestId("card-card-1")).toBeInTheDocument();
+  it("adds a card, and removes it after confirmation", async () => {
+    render(<Board />);
+    const column = within(columns()[0]);
+    await userEvent.click(column.getByRole("button", { name: /add a card/i }));
+    await userEvent.type(column.getByPlaceholderText(/card title/i), "New card");
+    await userEvent.type(column.getByPlaceholderText(/details/i), "Notes");
+    await userEvent.click(column.getByRole("button", { name: /add card/i }));
+    expect(column.getByText("New card")).toBeInTheDocument();
+
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const remove = column.getByRole("button", { name: /delete new card/i });
+    await userEvent.click(remove);
+    expect(column.getByText("New card")).toBeInTheDocument();
+    confirm.mockReturnValue(true);
+    await userEvent.click(remove);
+    expect(column.queryByText("New card")).not.toBeInTheDocument();
   });
 
-  it("adds and removes a card", async () => {
-    renderBoard();
-    const column = getFirstColumn();
-    const addButton = within(column).getByRole("button", {
-      name: /add a card/i,
-    });
-    await userEvent.click(addButton);
+  it("shows only cards that match the filter", () => {
+    render(<Board filter={{ ...NO_FILTER, text: "roadmap" }} />);
+    expect(screen.getAllByTestId(/^card-/)).toHaveLength(1);
+    expect(within(columns()[0]).getByText("1 of 2 cards")).toBeInTheDocument();
+    expect(within(columns()[1]).getByText("No matching cards")).toBeInTheDocument();
+  });
 
-    const titleInput = within(column).getByPlaceholderText(/card title/i);
-    await userEvent.type(titleInput, "New card");
-    const detailsInput = within(column).getByPlaceholderText(/details/i);
-    await userEvent.type(detailsInput, "Notes");
-
-    await userEvent.click(within(column).getByRole("button", { name: /add card/i }));
-
-    expect(within(column).getByText("New card")).toBeInTheDocument();
-
-    const deleteButton = within(column).getByRole("button", {
-      name: /delete new card/i,
-    });
-    vi.spyOn(window, "confirm").mockReturnValue(true);
-    await userEvent.click(deleteButton);
-
-    expect(within(column).queryByText("New card")).not.toBeInTheDocument();
+  it("offers no changes when read only", () => {
+    render(<Board isReadOnly />);
+    expect(screen.queryByRole("button", { name: /move|delete|add|edit/i })).toBeNull();
+    expect(screen.getAllByLabelText("Column title")[0]).toHaveAttribute("readonly");
+    expect(screen.getAllByRole("button", { name: /^open/i })).toHaveLength(8);
   });
 });

@@ -1,45 +1,49 @@
-"""In-memory login sessions. A backend restart signs everyone out."""
+"""The session cookie, and the dependencies that require sign-in."""
 
-import secrets
-import time
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, Request
+from fastapi import Depends, HTTPException, Request, Response
+
+from backend.app.storage import users
 
 SESSION_COOKIE = "pm_session"
-SESSION_SECONDS = 60 * 60 * 8
-# Session id -> (username, expiry time)
-SESSIONS: dict[str, tuple[str, float]] = {}
 
 
-def create_session(username: str) -> str:
-    now = time.time()
-    for session_id in [key for key, (_, expires_at) in SESSIONS.items() if expires_at <= now]:
-        SESSIONS.pop(session_id, None)
-
-    session_id = secrets.token_urlsafe(32)
-    SESSIONS[session_id] = (username, now + SESSION_SECONDS)
-    return session_id
-
-
-def end_session(request: Request) -> None:
-    SESSIONS.pop(request.cookies.get(SESSION_COOKIE, ""), None)
+def start_session(response: Response, user: dict) -> None:
+    response.set_cookie(
+        key=SESSION_COOKIE,
+        value=users.create_session(user["id"]),
+        httponly=True,
+        samesite="lax",
+        secure=False,
+        max_age=users.SESSION_SECONDS,
+        path="/",
+    )
 
 
-def get_session_user(request: Request) -> str | None:
-    session_id = request.cookies.get(SESSION_COOKIE, "")
-    username, expires_at = SESSIONS.get(session_id, (None, 0))
-    if expires_at <= time.time():
-        SESSIONS.pop(session_id, None)
-        return None
-    return username
+def end_session(request: Request, response: Response) -> None:
+    users.end_session(request.cookies.get(SESSION_COOKIE, ""))
+    response.delete_cookie(key=SESSION_COOKIE, path="/")
 
 
-def require_user(request: Request) -> str:
-    username = get_session_user(request)
-    if not username:
+def get_session_user(request: Request) -> dict | None:
+    return users.get_session_user(request.cookies.get(SESSION_COOKIE, ""))
+
+
+def require_user(request: Request) -> dict:
+    user = get_session_user(request)
+    if user is None:
         raise HTTPException(status_code=401, detail="Authentication required")
-    return username
+    return user
 
 
-CurrentUser = Annotated[str, Depends(require_user)]
+CurrentUser = Annotated[dict, Depends(require_user)]
+
+
+def require_admin(user: CurrentUser) -> dict:
+    if not user["is_admin"]:
+        raise HTTPException(status_code=403, detail="Only an administrator can do this")
+    return user
+
+
+AdminUser = Annotated[dict, Depends(require_admin)]

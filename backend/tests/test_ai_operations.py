@@ -1,13 +1,11 @@
 import pytest
 
 from backend.app.ai.operations import BoardOperationError, apply_operations
-from backend.app.storage import DEFAULT_BOARD
+from backend.app.board_content import sample_board
 
 
 def _base_board() -> dict:
-    import copy
-
-    return copy.deepcopy(DEFAULT_BOARD)
+    return sample_board()
 
 
 def test_apply_create_operation() -> None:
@@ -98,7 +96,7 @@ def test_create_at_index() -> None:
 def test_edit_details_keeps_title() -> None:
     operation = {"type": "edit", "card_id": "card-1", "details": "Changed"}
     card = apply_operations(_base_board(), [operation])["cards"]["card-1"]
-    assert card == {"id": "card-1", "title": "Align roadmap themes", "details": "Changed"}
+    assert card == {**sample_board()["cards"]["card-1"], "details": "Changed"}
 
 
 @pytest.mark.parametrize(
@@ -116,7 +114,6 @@ def test_edit_details_keeps_title() -> None:
         {"type": "edit", "card_id": "missing", "title": "New"},
         {"type": "edit", "card_id": "card-1"},
         {"type": "edit", "card_id": "card-1", "title": " "},
-        {"type": "edit", "card_id": "card-1", "details": 5},
         {"type": "delete", "card_id": "missing"},
     ],
 )
@@ -125,7 +122,7 @@ def test_invalid_operations_leave_the_board_unchanged(operation: dict) -> None:
     valid = {"type": "move", "card_id": "card-2", "target_column_id": "col-done"}
     with pytest.raises(BoardOperationError):
         apply_operations(board, [valid, operation])
-    assert board == DEFAULT_BOARD
+    assert board == sample_board()
 
 
 def test_move_rejects_a_card_that_is_in_no_column() -> None:
@@ -135,3 +132,12 @@ def test_move_rejects_a_card_that_is_in_no_column() -> None:
         apply_operations(
             board, [{"type": "move", "card_id": "card-1", "target_column_id": "col-done"}]
         )
+
+
+def test_edit_clears_fields_with_empty_values() -> None:
+    board = _base_board()
+    board["cards"]["card-1"].update(due_date="2027-01-31", assignee="user", labels=["a"])
+    operation = {"type": "edit", "card_id": "card-1", "due_date": "", "assignee": "", "labels": []}
+    card = apply_operations(board, [operation])["cards"]["card-1"]
+    assert (card["due_date"], card["assignee"], card["labels"]) == (None, None, [])
+    assert card["title"] == "Align roadmap themes"

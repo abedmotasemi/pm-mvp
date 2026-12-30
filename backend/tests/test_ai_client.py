@@ -13,7 +13,7 @@ from backend.app.ai.client import (
     OpenAIClient,
 )
 
-BOARD = {"columns": [], "cards": {}, "version": 1}
+BOARD = {"columns": [], "cards": {}, "members": [], "version": 1}
 VALID_REPLY = {"assistant_message": "Done", "operations": []}
 
 

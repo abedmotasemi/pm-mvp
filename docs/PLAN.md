@@ -10,11 +10,12 @@ This plan reflects approved decisions:
 - Add frontend AGENTS.md in Part 1
 - Structured output includes explicit operations (create, move, edit, delete), with support for multiple updates per response
 
+Parts 1-10 describe the MVP. Part 11 replaced some of its decisions, such as the board routes and one board per user.
+
 Additional implementation decisions now in effect:
 - SQLite runs at /app/data/pm.sqlite3 in-container.
 - Start scripts mount local data/ into /app/data for persistence across container restarts.
 - Start scripts perform readiness polling against /api/health before reporting app ready.
-- Board APIs are auth-protected at GET /api/board and PUT /api/board.
 - Frontend board state is backend-backed (load after sign-in, save on board changes).
 
 ## Part 1: Plan and project documentation
@@ -189,6 +190,26 @@ Current runtime note:
 
 ### Success criteria
 - [x] User can chat with AI and see board updates reflected immediately
+
+## Part 11: Accounts, multiple boards and richer cards
+
+### Checklist
+- [x] Migrate existing databases, keeping the stored board
+- [x] Accounts: registration, hashed passwords, stored sessions, profile and password changes
+- [x] User management for administrators
+- [x] Multiple boards per user, with archive and delete
+- [x] Sharing with editor and viewer roles
+- [x] Card priority, due date, labels, assignee and checklist, also available to the AI
+- [x] Comments, activity log, filters and "My work"
+- [x] Ownership transfer, board copies and search across boards
+- [x] Live refresh, and merging of simultaneous edits
+- [x] Calendar, report and CSV export
+- [x] Sign-in attempt limit, and a switch to turn off registration
+
+### Tests
+- [x] Backend API and migration tests
+- [x] Frontend tests with coverage thresholds
+- [x] Browser tests, including two users sharing a board, and accessibility on desktop and phone
 
 ## Global done definition
 

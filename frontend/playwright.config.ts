@@ -21,7 +21,8 @@ export default defineConfig({
     timeout: 300_000,
     gracefulShutdown: { signal: "SIGTERM", timeout: 10_000 },
   },
-  workers: 1,
+  fullyParallel: true,
+  workers: 4,
   projects: [
     {
       name: "chromium",
